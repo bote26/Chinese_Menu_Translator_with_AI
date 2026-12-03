@@ -12,11 +12,57 @@ Nothing in this module touches the network, so it is trivially testable.
 
 from __future__ import annotations
 
+import re
 import statistics
 
 from .models import EnrichedItem
 
 NO_PRICE = "No price printed for this item on the menu."
+
+# A string holding nothing but a price.
+#
+# The leading group is limited to a currency marker or a known transcription
+# confusion for one ("苹" for ¥, "羊" for ¥, "Y"/"y" for ¥). A looser "any two
+# junk characters" rule looked tempting but silently turned "销量96" (units sold)
+# into a price of 96, so the allowed prefixes are explicit.
+#
+# Cantonese roast-meat boards price by portion ("88例") or per half bird
+# ("50元半只"), with no 元 at all, so a bare number followed by a unit word is a
+# price. Without this, "88例" is a plausible-looking name and every one of those
+# rows ends up as a phantom dish.
+_PRICE_UNITS = r"(?:半只|份|例|只|个|串|碗|盘|盒|杯|瓶|罐|笼|碟|斤|两|位|人|条|打|起)"
+
+PRICE_ONLY_RE = re.compile(
+    r"^\s*(?:(?:RMB|CNY)\s*)?[¥￥$苹羊Yy]?\s*"
+    r"(?P<num>\d{1,4}(?:[.,]\d{1,2})?)"
+    r"\s*(?:元|块钱|块|圆)?"
+    # A per-unit price may also print how many units it buys: "16元/15个",
+    # "16元14个", "8元/笼". Without the optional count these are read as dish
+    # names and the whole row loses its price.
+    rf"(?:\s*[/／]?\s*(?:\d{{1,3}}\s*)?{_PRICE_UNITS})?"
+    r"\s*$",
+    re.IGNORECASE,
+)
+
+
+def parse_price(text: str, max_len: int = 8) -> tuple[float, str] | None:
+    """Return (value, raw) if `text` is only a price, else None.
+
+    The model transcribes the printed price string; this decides whether that
+    string really is a price and what number it means. Keeping the arithmetic
+    here means a price can never be invented by the model.
+    """
+    stripped = text.strip()
+    if not stripped or len(stripped) > max_len:
+        return None
+    match = PRICE_ONLY_RE.match(stripped)
+    if not match:
+        return None
+    value = float(match.group("num").replace(",", "."))
+    # Menus do sell 0.5 RMB items, but a bare "0" or absurd value is noise.
+    if value <= 0 or value > 9999:
+        return None
+    return value, stripped
 
 
 def format_price(value: float | None, currency: str = "CNY") -> str:

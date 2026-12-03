@@ -1,7 +1,7 @@
-"""Tests for the presentation helpers (overlay, tables, summary).
+"""Tests for the presentation helpers (tables, summary, thumbnails).
 
-These build a MenuResult by hand, so they run in milliseconds and need neither
-easyocr nor a language model.
+These build a MenuResult by hand, so they run in milliseconds and need no
+model and no network.
 """
 
 from __future__ import annotations
@@ -13,29 +13,18 @@ from PIL import Image
 
 from menu_vision.models import DishInfo, EnrichedItem, MenuResult
 from menu_vision.report import (
-    thumbnail,
-    COLOUR_KEPT,
-    COLOUR_NEUTRAL,
-    COLOUR_REJECTED,
-    draw_overlay,
     items_dataframe,
     rejected_dataframe,
     summary,
+    thumbnail,
     to_csv_bytes,
 )
-
-
-def _blank_png(width: int = 200, height: int = 120) -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (width, height), (255, 255, 255)).save(buffer, format="PNG")
-    return buffer.getvalue()
 
 
 def _result(*, with_translation: bool = True) -> MenuResult:
     return MenuResult(
         source="synthetic.jpg",
         image_size=(200, 120),
-        ocr_engine="fake",
         llm_model="fake-model" if with_translation else "offline-stub",
         items=[
             EnrichedItem(
@@ -70,17 +59,10 @@ def _result(*, with_translation: bool = True) -> MenuResult:
         ],
         dropped=[{"cn": "销量96", "price": None, "reason": "sales statistic"}],
         metrics={
-            "ocr_ms": 1000.0,
-            "layout_ms": 20.0,
-            "llm_ms": 500.0,
+            "vision_ms": 1500.0,
             "total_ms": 1520.0,
             "tokens": {"prompt_tokens": 400, "completion_tokens": 100, "total_tokens": 500},
         },
-        boxes=[
-            {"text": "酸辣土豆丝", "x0": 10, "y0": 10, "x1": 90, "y1": 30},
-            {"text": "销量96", "x0": 10, "y0": 50, "x1": 90, "y1": 70},
-            {"text": "nipic", "x0": 10, "y0": 90, "x1": 90, "y1": 110},
-        ],
     )
 
 
@@ -138,24 +120,6 @@ class FrameTests(unittest.TestCase):
         self.assertTrue(items_dataframe(empty).empty)
         self.assertTrue(rejected_dataframe(empty).empty)
         self.assertEqual(summary(empty)["items"], 0)
-
-
-class OverlayTests(unittest.TestCase):
-    def test_box_colours_follow_the_classification(self):
-        image = draw_overlay(_blank_png(), _result())
-        self.assertEqual(image.size, (200, 120))
-        self.assertEqual(image.getpixel((10, 10)), COLOUR_KEPT)
-        self.assertEqual(image.getpixel((10, 50)), COLOUR_REJECTED)
-        self.assertEqual(image.getpixel((10, 90)), COLOUR_NEUTRAL)
-
-    def test_interiors_are_left_untouched(self):
-        image = draw_overlay(_blank_png(), _result())
-        self.assertEqual(image.getpixel((50, 20)), (255, 255, 255))
-
-    def test_works_with_no_boxes(self):
-        result = _result()
-        result.boxes = []
-        self.assertEqual(draw_overlay(_blank_png(), result).size, (200, 120))
 
 
 class ThumbnailTests(unittest.TestCase):

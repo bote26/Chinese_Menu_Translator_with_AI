@@ -19,7 +19,6 @@ sys.path.insert(0, str(ROOT))
 
 from menu_vision.config import Settings  # noqa: E402
 from menu_vision.llm import LLMError, _extract_json  # noqa: E402
-from menu_vision.models import OcrBox  # noqa: E402
 from menu_vision.pipeline import scan_menu  # noqa: E402
 from menu_vision.vision import (  # noqa: E402
     build_vision_messages,
@@ -51,18 +50,6 @@ class FakeVisionClient:
         if self.error is not None:
             raise self.error
         return self.rows
-
-
-class FakeEngine:
-    """Two-box OCR engine, so the fallback path needs no easyocr weights."""
-
-    name = "fake-ocr"
-
-    def read(self, image_bgr) -> list[OcrBox]:
-        return [
-            OcrBox(text="酸辣土豆丝", confidence=0.95, x0=40, y0=40, x1=300, y1=90),
-            OcrBox(text="11元", confidence=0.92, x0=330, y0=42, x1=400, y1=88),
-        ]
 
 
 ROW = {
@@ -233,7 +220,6 @@ class TestVisionPipeline(unittest.TestCase):
         )
         result = scan_menu(self.image, settings=self.settings, client=client)
 
-        self.assertEqual(result.extractor, "vision")
         self.assertEqual(result.llm_model, "fake-vision")
         self.assertEqual(len(result.items), 5)
         self.assertEqual([item.id for item in result.items], [1, 2, 3, 4, 5])
@@ -279,34 +265,16 @@ class TestVisionPipeline(unittest.TestCase):
         self.assertFalse(result.items)
         self.assertTrue(any("Vision extraction failed" in w for w in result.warnings))
 
-    def test_boxes_are_not_promised_on_this_path(self):
-        client = FakeVisionClient([dict(ROW)])
-        result = scan_menu(
-            self.image, settings=self.settings, client=client, include_boxes=True
-        )
-        self.assertEqual(result.boxes, [])
-        self.assertTrue(any("extractor='ocr'" in w for w in result.warnings))
 
+class TestNoKey(unittest.TestCase):
+    """The model is the only reader, so a missing key must be explained."""
 
-class TestFallback(unittest.TestCase):
-    def test_no_key_falls_back_to_ocr_with_a_warning(self):
-        settings = Settings(llm_api_key="", extractor="vision")
+    def test_missing_key_is_a_warning_not_a_crash(self):
         result = scan_menu(
-            _jpeg_bytes((400, 120)), settings=settings, engine=FakeEngine(), enrich=False
+            _jpeg_bytes((400, 120)), settings=Settings(llm_api_key=""), enrich=False
         )
-        self.assertEqual(result.extractor, "ocr")
+        self.assertFalse(result.items)
         self.assertTrue(any("No MENU_LLM_API_KEY" in w for w in result.warnings))
-        self.assertEqual(result.items[0].cn, "酸辣土豆丝")
-        self.assertEqual(result.items[0].price_value, 11.0)
-
-    def test_unknown_extractor_name_degrades_to_vision(self):
-        client = FakeVisionClient([dict(ROW)])
-        result = scan_menu(
-            _jpeg_bytes(), settings=Settings(llm_api_key="k"),
-            client=client, extractor="tesseract",
-        )
-        self.assertEqual(result.extractor, "vision")
-        self.assertTrue(any("Unknown extractor" in w for w in result.warnings))
 
 
 class TestTruncatedReply(unittest.TestCase):

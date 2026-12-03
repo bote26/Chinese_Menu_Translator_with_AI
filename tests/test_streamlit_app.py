@@ -1,11 +1,11 @@
-"""Headless smoke test of the Streamlit page, using Streamlit's own AppTest.
+"""Headless smoke test of the Streamlit widgets, using Streamlit's own AppTest.
 
-This drives the real page: it fills widgets, runs the pipeline (real easyocr)
-and inspects the rendered element tree. No browser, no websocket.
+Two slice runs: the landing picker and the taste sidebar. Both stop before any
+model call, so they need no API key and finish in well under a second.
 
-It takes ~30 s because OCR is real, so it is skipped by default:
-
-    MENU_E2E=1 python -m unittest tests.test_streamlit_app -v
+The full-page run that used to live here drove the offline OCR path end to end.
+With one reader that call costs money and a network round trip per test, so the
+page itself is exercised by `python -m streamlit run streamlit_app.py` instead.
 """
 
 from __future__ import annotations
@@ -23,10 +23,8 @@ try:
 except Exception:  # streamlit missing or too old for the testing API
     AppTest = None  # type: ignore[assignment]
 
-TABS = ["Plan", "Dishes", "Price table", "Classification", "Behind the scenes"]
-
-# Only the sidebar picker and the landing gallery - no OCR, no model call, so
-# this reproduces the widget-state wiring in well under a second.
+# Only the sidebar picker and the landing gallery - no model call, so this
+# reproduces the widget-state wiring in well under a second.
 PICKER_SCRIPT = f"""
 import sys
 sys.path.insert(0, {str(PROJECT_DIR)!r})
@@ -126,81 +124,6 @@ class TableSidebarTests(unittest.TestCase):
     def test_memory_footer_says_nothing_is_learned_yet(self):
         self.assertTrue(
             any("Nothing learned yet" in caption.value for caption in self.at.caption)
-        )
-
-
-@unittest.skipUnless(
-    AppTest is not None and os.environ.get("MENU_E2E"),
-    "set MENU_E2E=1 to run the app test (drives real OCR, ~30 s)",
-)
-class StreamlitAppTests(unittest.TestCase):
-    def _app(self) -> "AppTest":
-        return AppTest.from_file(str(PROJECT_DIR / "streamlit_app.py"), default_timeout=300)
-
-    def test_landing_page_offers_the_samples(self):
-        from streamlit_app import SAMPLES
-
-        at = self._app()
-        at.run()
-        self.assertFalse(at.exception)
-        self.assertTrue(any("Menu Vision" in block.value for block in at.markdown))
-        self.assertEqual([box.label for box in at.selectbox], ["or use a sample image"])
-        self.assertEqual(len(at.tabs), 0, "results tabs should not exist before a scan")
-        expected = sum(1 for name in SAMPLES if (PROJECT_DIR / name).exists())
-        self.assertEqual(len(at.button), expected, "one 'Scan this' button per sample")
-
-    def test_scan_without_the_model_lists_every_line(self):
-        at = self._app()
-        at.run()
-        # The OCR reader is chosen explicitly: with no model call this test must
-        # not need an API key, and the vision reader always needs one.
-        at.segmented_control[0].set_value("ocr").run()
-        at.toggle[0].set_value(False).run()  # translation off: OCR + layout only
-        at.selectbox[0].set_value("test.jpg").run()
-
-        self.assertFalse(at.exception, [exc.message for exc in at.exception])
-        self.assertEqual([tab.label for tab in at.tabs], TABS)
-        metrics = {metric.label: metric.value for metric in at.metric}
-        self.assertGreaterEqual(int(metrics["Dishes"]), 1)
-        # Nothing classifies UI lines away when the model is skipped.
-        self.assertEqual(metrics["Rejected"], "0")
-        self.assertTrue(len(at.dataframe) >= 1)
-        self.assertTrue(any("No language model was used" in info.value for info in at.info))
-
-    def test_partner_settings_do_not_trigger_a_rescan(self):
-        """Changing the party or the budget is a ranking change, not a new read.
-
-        The scan key must stay put - re-running OCR because somebody moved a
-        slider would cost 40-120 seconds of their dinner.
-        """
-        at = self._app()
-        at.run()
-        at.segmented_control[0].set_value("ocr").run()
-        at.toggle[0].set_value(False).run()
-        at.selectbox[0].set_value("test.jpg").run()
-        self.assertFalse(at.exception)
-
-        before_key = at.session_state["scan"]["key"]
-        before_plan = {
-            metric.label: metric.value for metric in at.metric
-        }["To order"]
-
-        at.number_input[0].set_value(6).run()  # party size
-        self.assertFalse(at.exception, [e.message for e in at.exception])
-
-        self.assertEqual(at.session_state["scan"]["key"], before_key, "re-scanned")
-        after_plan = {metric.label: metric.value for metric in at.metric}["To order"]
-        self.assertGreaterEqual(int(after_plan), int(before_plan))
-
-    def test_the_plan_never_shows_a_total_for_an_unpriced_menu(self):
-        at = self._app()
-        at.run()
-        at.segmented_control[0].set_value("ocr").run()
-        at.toggle[0].set_value(False).run()
-        at.selectbox[0].set_value("test2.jpg").run()  # skewers, no prices printed
-        self.assertFalse(at.exception, [e.message for e in at.exception])
-        self.assertEqual(
-            {metric.label: metric.value for metric in at.metric}["Total"], "unknown"
         )
 
 

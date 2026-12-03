@@ -99,9 +99,9 @@
     <table>
       <thead><tr><th>Layer</th><th>Modules</th><th>What it is responsible for</th></tr></thead>
       <tbody>
-        <tr><td>Presentation</td><td><code>streamlit_app.py</code>, <code>report.py</code></td><td>Widgets, five tabs, tables and overlay drawing. No reading, no prompts.</td></tr>
-        <tr><td>Orchestration</td><td><code>pipeline.py</code>, <code>cli.py</code>, <code>config.py</code></td><td>One entry point, the extractor switch, batching, settings from the environment.</td></tr>
-        <tr><td>Extraction</td><td><code>vision.py</code>, <code>ocr.py</code>, <code>layout.py</code></td><td>Photo → text. One multimodal call, or OCR boxes grouped into rows with prices attached.</td></tr>
+        <tr><td>Presentation</td><td><code>streamlit_app.py</code>, <code>report.py</code></td><td>Widgets, five tabs and tables. No reading, no prompts.</td></tr>
+        <tr><td>Orchestration</td><td><code>pipeline.py</code>, <code>cli.py</code>, <code>config.py</code></td><td>One entry point, settings from the environment.</td></tr>
+        <tr><td>Extraction</td><td><code>vision.py</code></td><td>Photo → text. One multimodal call reads the board, the prices and the explanations.</td></tr>
         <tr><td>Reasoning</td><td><code>pricing.py</code>, <code>recommend.py</code>, <code>advisor.py</code></td><td>Price comparison, the eight-component score, question answering. Arithmetic and rules.</td></tr>
         <tr><td>Services</td><td><code>llm.py</code></td><td>OpenAI-compatible client: retries, JSON repair, proxy fallback, timeouts.</td></tr>
         <tr><td>Storage</td><td><code>preferences.py</code>, <code>models.py</code></td><td>Taste profile and event log on disk; Pydantic contracts that everything passes through.</td></tr>

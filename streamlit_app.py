@@ -1,10 +1,10 @@
 """Streamlit demo: upload a Chinese menu photo, get it classified and translated.
 
-Run it with the interpreter that has easyocr installed:
+Run it with any interpreter that has the requirements installed:
 
-    C:/Python314/python.exe -m streamlit run streamlit_app.py
+    python -m streamlit run streamlit_app.py
 
-The page is deliberately thin: all OCR/LLM work happens in `menu_vision`, and
+The page is deliberately thin: all model work happens in `menu_vision`, and
 all drawing/table building happens in `menu_vision.report`. This file only
 arranges widgets, so the same pipeline keeps serving the CLI and the future API.
 """
@@ -12,7 +12,6 @@ arranges widgets, so the same pipeline keeps serving the CLI and the future API.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import io
 import json
 import sys
@@ -55,7 +54,6 @@ from menu_vision.recommend import (  # noqa: E402
     budget_line,
 )
 from menu_vision.report import (  # noqa: E402
-    draw_overlay,
     items_dataframe,
     rejected_dataframe,
     summary,
@@ -64,7 +62,7 @@ from menu_vision.report import (  # noqa: E402
 )
 
 SAMPLES: dict[str, str] = {
-    "test7.jpg": "Bilingual, soft focus — OCR reads no Chinese",
+    "test7.jpg": "Bilingual, soft focus — the small Chinese type is the hard part",
     "test4.jpg": "Four columns, left one cropped",
     "test.jpg": "Printed canteen menu, 21 prices",
     "test2.jpg": "Skewers, no prices printed",
@@ -175,16 +173,12 @@ def _image_choice() -> tuple[bytes | None, str, str]:
 # --------------------------------------------------------------------------- #
 # Running the pipeline (cached for the session)
 # --------------------------------------------------------------------------- #
-def _run_scan(image_bytes: bytes, enrich: bool, extractor: str) -> MenuResult:
+def _run_scan(image_bytes: bytes, enrich: bool) -> MenuResult:
     with st.status("Scanning the image", expanded=True) as status:
         try:
             result = scan_menu(
                 image_bytes,
-                extractor=extractor,
                 enrich=enrich,
-                # Boxes only exist on the OCR path; asking for them on the
-                # vision path would just add a warning nobody can act on.
-                include_boxes=extractor == "ocr",
                 progress=lambda message: status.write(message),
             )
         except Exception as exc:  # a demo should explain, not dump a traceback
@@ -198,18 +192,18 @@ def _run_scan(image_bytes: bytes, enrich: bool, extractor: str) -> MenuResult:
     return result
 
 
-def _cached_scan(image_bytes: bytes, enrich: bool, extractor: str) -> MenuResult:
+def _cached_scan(image_bytes: bytes, enrich: bool) -> MenuResult:
     """Re-run only when the image or the actual options change.
 
-    Display options (tabs, overlay toggle) then cost nothing on re-render. The
-    extractor is part of the key because it changes how the photo is read, not
-    just how it is displayed.
+    Display options (tabs, expanders) then cost nothing on re-render. `enrich`
+    is part of the key because it changes what the model is asked for, not just
+    how the result is displayed.
     """
-    key = f"{hashlib.sha256(image_bytes).hexdigest()}:{enrich}:{extractor}"
+    key = f"{hashlib.sha256(image_bytes).hexdigest()}:{enrich}"
     cached = st.session_state.get("scan")
     if cached and cached["key"] == key:
         return cached["result"]
-    result = _run_scan(image_bytes, enrich, extractor)
+    result = _run_scan(image_bytes, enrich)
     st.session_state["scan"] = {"key": key, "result": result}
     return result
 
@@ -357,17 +351,9 @@ def _header(result: MenuResult, filename: str, source: str, image_bytes: bytes) 
         )
     with right:
         st.markdown("## Menu Vision")
-        # Say which layer read the photo: it explains both the timings and why
-        # "Behind the scenes" may or may not have boxes to draw.
-        if result.extractor == "vision":
-            reader = f"vision model {result.llm_model or 'not called'}"
-            reader_badge = "Vision model"
-        else:
-            reader = (
-                f"OCR {result.ocr_engine or 'none'} + "
-                f"{result.llm_model or 'no model'}"
-            )
-            reader_badge = "OCR + text model"
+        # One call reads the photo, so the reader line names the model rather
+        # than a pipeline of stages.
+        reader = f"vision model {result.llm_model or 'not called'}"
         with st.container(horizontal=True, gap="xsmall", wrap=True):
             st.badge(
                 _plural(stats["items"], "dish", "dishes"),
@@ -383,7 +369,7 @@ def _header(result: MenuResult, filename: str, source: str, image_bytes: bytes) 
             else:
                 span = "no prices printed"
             st.badge(span, color="orange" if stats["priced"] else "gray")
-            st.badge(reader_badge, color="gray", icon=":material/visibility:")
+            st.badge("Vision model", color="gray", icon=":material/visibility:")
         st.caption(
             f"{filename} · {source} · {result.image_size[0]}×{result.image_size[1]}px · "
             f"{reader}"
@@ -413,17 +399,10 @@ def _header(result: MenuResult, filename: str, source: str, image_bytes: bytes) 
             f"median ¥{stats['price_median']:g}."
         )
     seconds = (stats["total_ms"] or 0) / 1000
-    if stats["extractor"] == "vision":
-        timing_help = (
-            f"Image prep {result.metrics.get('encode_ms', 0):.0f} ms · vision call "
-            f"{stats['vision_ms'] or 0:.0f} ms · one call reads and explains the board"
-        )
-    else:
-        timing_help = (
-            f"OCR {stats['ocr_ms'] or 0:.0f} ms · layout "
-            f"{result.metrics.get('layout_ms', 0):.0f} ms · LLM "
-            f"{stats['llm_ms'] or 0:.0f} ms"
-        )
+    timing_help = (
+        f"Image prep {result.metrics.get('encode_ms', 0):.0f} ms · vision call "
+        f"{stats['vision_ms'] or 0:.0f} ms · one call reads and explains the board"
+    )
     a, b, c, d = st.columns(4)
     a.metric("Dishes", stats["items"], border=True, icon=":material/restaurant:")
     b.metric("Rejected", stats["rejected"], border=True, icon=":material/block:")
@@ -857,23 +836,15 @@ def _tab_table(result: MenuResult) -> None:
 
 def _tab_classification(result: MenuResult) -> None:
     stats = summary(result)
-    total = stats["items"] + stats["rejected"]
-    if stats["extractor"] == "vision":
-        st.caption(
-            f"The vision model read {_plural(stats['items'], 'dish', 'dishes')} off the "
-            f"board and discarded {_plural(stats['rejected'], 'line')} it judged not to "
-            "be food (headings, shop name, watermarks, app chrome)."
-        )
-    else:
-        st.caption(
-            f"OCR produced {_plural(total, 'candidate line')}. The classifier kept "
-            f"{_plural(stats['items'], 'dish', 'dishes')} and rejected "
-            f"{_plural(stats['rejected'], 'line')} as decoration, app chrome or watermarks."
-        )
-    if not result.llm_model or result.llm_model == "offline-stub":
+    st.caption(
+        f"The vision model read {_plural(stats['items'], 'dish', 'dishes')} off the "
+        f"board and discarded {_plural(stats['rejected'], 'line')} it judged not to "
+        "be food (headings, shop name, watermarks, app chrome)."
+    )
+    if not result.llm_model:
         st.info(
-            "No language model was used, so nothing was filtered: every line is listed "
-            "as a dish. Enable translation in the sidebar to see the classifier at work."
+            "No model was called, so nothing was read and nothing was filtered. Set "
+            "MENU_LLM_API_KEY and re-scan to see the classifier at work."
         )
 
     # Rejected gets the wider half: its "reason" sentences are the long text here.
@@ -919,50 +890,19 @@ def _tab_classification(result: MenuResult) -> None:
         st.bar_chart(counts, horizontal=True, height=min(60 + 28 * len(counts), 260))
 
 
-def _tab_debug(result: MenuResult, image_bytes: bytes) -> None:
+def _tab_debug(result: MenuResult) -> None:
     stats = summary(result)
     if stats["tokens"]:
         st.caption(
             f"{stats['tokens']} tokens for {stats['items']} dishes · model {result.llm_model}"
         )
 
-    if stats["extractor"] == "vision":
+    with st.expander("What the model transcribed"):
         st.caption(
-            "The vision extractor returns text and prices, not coordinates, so there "
-            "are no boxes to draw."
-            + (
-                " Switch the reader to “OCR + text model” in the sidebar to see the "
-                "overlay."
-                if "ocr" in EXTRACTORS
-                else ""
-            )
+            "The photo went to the model; this is the Chinese text and printed "
+            "price it sent back. Prices were parsed here, not by the model."
         )
-    elif st.toggle("Show the OCR boxes", value=False, key="show_overlay"):
-        legend_left, legend_right = st.columns([0.6, 0.4])
-        with legend_left:
-            st.image(draw_overlay(image_bytes, result), width="stretch")
-        with legend_right:
-            st.markdown(
-                "Green boxes are lines kept as dishes, red boxes are lines the "
-                "classifier rejected, and grey boxes never became a menu line "
-                "(part of a longer name, or noise)."
-            )
-            st.caption(f"{len(result.boxes)} boxes passed the OCR confidence filter.")
-
-    if stats["extractor"] == "vision":
-        with st.expander("What the model transcribed"):
-            st.caption(
-                "The photo went to the model; this is the Chinese text and printed "
-                "price it sent back. Prices were parsed here, not by the model."
-            )
-            st.json(result.vector or _rebuild_vector(result))
-    else:
-        with st.expander("Chinese vector sent to the model"):
-            st.caption(
-                "The model never sees the photo. It receives only this list of "
-                "{id, Chinese name, price} and returns the translations."
-            )
-            st.json(result.vector or _rebuild_vector(result))
+        st.json(result.vector or _rebuild_vector(result))
 
     with st.expander("Timings, tokens and warnings"):
         st.json(result.metrics)
@@ -986,84 +926,36 @@ def _rebuild_vector(result: MenuResult) -> list[dict[str, object]]:
 # --------------------------------------------------------------------------- #
 # Page
 # --------------------------------------------------------------------------- #
-def _available_extractors() -> dict[str, str]:
-    """Only offer readers this install can actually run.
-
-    easyocr is an optional, heavy dependency (it pulls PyTorch) and is
-    deliberately absent from requirements.txt, so a host without it must not
-    advertise the OCR path. With the options hardcoded, picking "OCR + text" on
-    such a host failed inside a scan with ModuleNotFoundError instead of being
-    unreachable in the first place.
-    """
-    options = {"vision": "Vision"}
-    if importlib.util.find_spec("easyocr") is not None:
-        options["ocr"] = "OCR + text"
-    return options
-
-
-EXTRACTORS: dict[str, str] = _available_extractors()
-
-
-def _settings_sidebar() -> tuple[bool, str]:
+def _settings_sidebar() -> bool:
     settings = Settings.from_env()
     with st.sidebar:
         st.subheader("Reading options", icon=":material/tune:", divider=False)
-        # A segmented control rather than a radio: two mutually exclusive
-        # options belong side by side, and the long labels now live in the help.
-        # With a single reader installed there is nothing to choose, so say which
-        # one is in use instead of showing a one-option switch.
-        if len(EXTRACTORS) > 1:
-            choice = st.segmented_control(
-                "Reader",
-                options=list(EXTRACTORS),
-                default=settings.extractor if settings.extractor in EXTRACTORS else "vision",
-                required=True,
-                format_func=lambda key: EXTRACTORS[key],
-                width="stretch",
-                key="reader",
-                label_visibility="collapsed",
-                help=(
-                    "The vision model reads the board and explains it in one call. "
-                    "The OCR path runs easyocr first, which is slower and weaker on "
-                    "phone photos, but it keeps per-word boxes you can inspect."
-                ),
-            ) or settings.extractor
-        else:
-            (choice,) = EXTRACTORS
-            st.caption(
-                f"Reader: **{EXTRACTORS[choice]}** model. The OCR path needs "
-                "`easyocr`, which is not installed here."
-            )
-
         translate = st.toggle(
             "Translate and explain dishes",
             value=True,
             help=(
                 "Turns the explanations off: names and prices only, and much faster "
-                "(with the vision reader the model just transcribes)."
+                "(the model just transcribes)."
             ),
         )
         with st.expander("Model and timings", icon=":material/memory:"):
             if settings.llm_api_key:
-                model = settings.vision_model if choice == "vision" else settings.llm_model
-                st.caption(f"`{model}` at `{settings.llm_base_url}`")
+                st.caption(f"`{settings.vision_model}` at `{settings.llm_base_url}`")
                 st.caption(
                     f"Key configured ({settings.llm_api_key[-4:]}…), reasoning "
-                    f"{settings.vision_thinking if choice == 'vision' else settings.llm_thinking}"
-                    ", JSON mode "
-                    f"{'on' if settings.llm_json_mode else 'off'}."
+                    f"{settings.vision_thinking}, JSON mode "
+                    f"{'on' if settings.vision_json_mode else 'off'}."
                 )
             else:
                 st.caption(
-                    "No API key set — the vision reader needs one, so the scan falls "
-                    "back to OCR with empty translations."
+                    "No API key set — the vision model is the only reader, so a scan "
+                    "cannot run until MENU_LLM_API_KEY is configured."
                 )
             st.caption(
-                "A vision scan takes about 20-70 s and is one call. The OCR path takes "
-                "40-120 s of OCR plus 60-140 s of model time. Results are cached until "
+                "A scan takes about 20-70 s and is one call. Results are cached until "
                 "you change the image or options."
             )
-    return translate, choice
+    return translate
 
 
 SPICE_LABELS = {0: "None", 1: "A little", 2: "Medium", 3: "Very spicy"}
@@ -1200,7 +1092,7 @@ def _memory_footer(stated: TasteProfile) -> None:
 
 def main() -> None:
     image_bytes, filename, source = _image_choice()
-    translate, extractor = _settings_sidebar()
+    translate = _settings_sidebar()
     stated = _table_sidebar()
     for warning in st.session_state.get("data_warnings", []):
         st.sidebar.warning(warning)
@@ -1209,7 +1101,7 @@ def main() -> None:
         _landing()
         return
 
-    result = _cached_scan(image_bytes, translate, extractor)
+    result = _cached_scan(image_bytes, translate)
 
     # The venue tag is what keeps price memory attached to the right restaurant.
     st.session_state["venue"] = venue_key(result, st.session_state.get("venue_label", ""))
@@ -1236,7 +1128,7 @@ def main() -> None:
     with tabs[3]:
         _tab_classification(result)
     with tabs[4]:
-        _tab_debug(result, image_bytes)
+        _tab_debug(result)
 
 
 # Streamlit runs this file as __main__; the guard lets tests import the render

@@ -47,9 +47,9 @@ class Answer(BaseModel):
 def text_client(settings: Settings) -> OpenAICompatibleClient | None:
     """A client for prose, or None when no key is configured.
 
-    Deliberately not `llm.default_client`, which hands back `OfflineStubClient` -
-    it is built to raise on anything it cannot do, and the advisor has a better
-    answer than an exception.
+    None rather than a fake client: the advisor has a deterministic answer built
+    from the scanned facts, and that is better than an exception or an empty
+    sentence the user has to interpret.
     """
     if not settings.llm_api_key:
         return None

@@ -78,19 +78,19 @@
     <text x="160" y="387" font-size="14.3" font-weight="650" fill="#1d2f4a">scan_menu()</text>
     <text x="160" y="407" font-size="12.1" fill="#62738c">one seam for UI, CLI and any HTTP layer</text>
     <text x="160" y="426" font-size="11.3" fill="#8895a8">always returns the same MenuResult</text>
-    <text x="493" y="387" font-size="14.3" font-weight="650" fill="#1d2f4a">Extractor switch</text>
-    <text x="493" y="407" font-size="12.1" fill="#62738c">vision (default) | ocr</text>
-    <text x="493" y="426" font-size="11.3" fill="#8895a8">nothing downstream branches on it</text>
+    <text x="493" y="387" font-size="14.3" font-weight="650" fill="#1d2f4a">Settings</text>
+    <text x="493" y="407" font-size="12.1" fill="#62738c">one dataclass, read from the env</text>
+    <text x="493" y="426" font-size="11.3" fill="#8895a8">model, size, timeout — no code change</text>
     <text x="826" y="387" font-size="14.3" font-weight="650" fill="#1d2f4a">Session &amp; page state</text>
     <text x="826" y="407" font-size="12.1" fill="#62738c">one scan → five tabs</text>
     <text x="826" y="426" font-size="11.3" fill="#8895a8">Streamlit session_state · cached scan</text>
     <text x="1159" y="387" font-size="14.3" font-weight="650" fill="#1d2f4a">CLI harness</text>
     <text x="1159" y="407" font-size="12.1" fill="#62738c">python -m menu_vision.cli</text>
-    <text x="1159" y="426" font-size="11.3" fill="#8895a8">--json · --no-llm · --overlay · --vector</text>
+    <text x="1159" y="426" font-size="11.3" fill="#8895a8">--json · --no-llm · --vector</text>
   </g>
 
   <line x1="800" y1="466" x2="800" y2="496" stroke="#93a1b4" stroke-width="1.6" marker-end="url(#arrow)"/>
-  <text x="816" y="485" font-size="11.5" fill="#7d8b9e">prompt · image · {id, cn, price} records</text>
+  <text x="816" y="485" font-size="11.5" fill="#7d8b9e">the reading prompt · the encoded photo</text>
 
   <!-- ── 3. Intelligence layer ──────────────────────────────── -->
   <g>
@@ -101,37 +101,31 @@
     <text x="1458" y="521" font-size="11" fill="#8a6ca8" text-anchor="end">Zhipu GLM</text>
 
     <g filter="url(#soft)">
-      <rect x="142" y="554" width="252" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
-      <rect x="408" y="554" width="252" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
-      <rect x="674" y="554" width="252" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
-      <rect x="940" y="554" width="252" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
-      <rect x="1206" y="554" width="252" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
+      <rect x="142" y="554" width="317" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
+      <rect x="475" y="554" width="317" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
+      <rect x="808" y="554" width="317" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
+      <rect x="1141" y="554" width="317" height="100" rx="10" fill="#ffffff" stroke="#e4d8f4" stroke-width="1.1"/>
     </g>
 
     <text x="158" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Vision extraction</text>
     <text x="158" y="603" font-size="11.8" fill="#62738c">glm-4.5v · one multimodal call</text>
-    <text x="158" y="622" font-size="11.3" fill="#8895a8">returns every dish it can see</text>
-    <text x="158" y="641" font-size="11.3" fill="#8895a8">~87 s · no coordinates</text>
+    <text x="158" y="622" font-size="11.3" fill="#8895a8">reads the board and explains every dish:</text>
+    <text x="158" y="641" font-size="11.3" fill="#8895a8">pinyin · English · spice · allergens · ~87 s</text>
 
-    <text x="424" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Translate &amp; classify</text>
-    <text x="424" y="603" font-size="11.8" fill="#62738c">glm-5.3-flash · batched records</text>
-    <text x="424" y="622" font-size="11.3" fill="#8895a8">pinyin · English · description</text>
-    <text x="424" y="641" font-size="11.3" fill="#8895a8">spice · category · allergens</text>
+    <text x="491" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Pricing</text>
+    <text x="491" y="603" font-size="11.8" fill="#62738c">parse · format · compare</text>
+    <text x="491" y="622" font-size="11.3" fill="#8895a8">cheapest · median · above average</text>
+    <text x="491" y="641" font-size="11.3" fill="#8895a8">prices parsed here, not by the model</text>
 
-    <text x="690" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Pricing</text>
-    <text x="690" y="603" font-size="11.8" fill="#62738c">parse · format · compare</text>
-    <text x="690" y="622" font-size="11.3" fill="#8895a8">cheapest · median · above</text>
-    <text x="690" y="641" font-size="11.3" fill="#8895a8">average — pure arithmetic</text>
+    <text x="824" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Meal builder</text>
+    <text x="824" y="603" font-size="11.8" fill="#62738c">party size + budget + slots</text>
+    <text x="824" y="622" font-size="11.3" fill="#8895a8">8 weighted components</text>
+    <text x="824" y="641" font-size="11.3" fill="#8895a8">only user filters exclude</text>
 
-    <text x="956" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Meal builder</text>
-    <text x="956" y="603" font-size="11.8" fill="#62738c">party size + budget + slots</text>
-    <text x="956" y="622" font-size="11.3" fill="#8895a8">8 weighted components</text>
-    <text x="956" y="641" font-size="11.3" fill="#8895a8">only user filters exclude</text>
-
-    <text x="1222" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Advisor</text>
-    <text x="1222" y="603" font-size="11.8" fill="#62738c">computed answer first</text>
-    <text x="1222" y="622" font-size="11.3" fill="#8895a8">model called only when the</text>
-    <text x="1222" y="641" font-size="11.3" fill="#8895a8">data cannot answer</text>
+    <text x="1157" y="581" font-size="14" font-weight="650" fill="#1d2f4a">Advisor</text>
+    <text x="1157" y="603" font-size="11.8" fill="#62738c">computed answer first</text>
+    <text x="1157" y="622" font-size="11.3" fill="#8895a8">glm-5.3-flash called only when</text>
+    <text x="1157" y="641" font-size="11.3" fill="#8895a8">the scanned facts cannot answer</text>
   </g>
 
   <line x1="800" y1="682" x2="800" y2="712" stroke="#93a1b4" stroke-width="1.6" marker-end="url(#arrow)"/>
@@ -154,15 +148,15 @@
     <text x="160" y="789" font-size="14.3" font-weight="650" fill="#1d2f4a">LLM API</text>
     <text x="160" y="809" font-size="12.1" fill="#62738c">POST /chat/completions over requests</text>
     <text x="160" y="828" font-size="11.3" fill="#8895a8">Zhipu · DeepSeek · Qwen · OpenAI — no SDK</text>
-    <text x="493" y="789" font-size="14.3" font-weight="650" fill="#1d2f4a">easyocr</text>
-    <text x="493" y="809" font-size="12.1" fill="#62738c">optional local OCR engine</text>
-    <text x="493" y="828" font-size="11.3" fill="#8895a8">lazy import · pulls PyTorch only if used</text>
+    <text x="493" y="789" font-size="14.3" font-weight="650" fill="#1d2f4a">Image prep</text>
+    <text x="493" y="809" font-size="12.1" fill="#62738c">Pillow · EXIF · downscale</text>
+    <text x="493" y="828" font-size="11.3" fill="#8895a8">2400 px max side · JPEG quality 90</text>
     <text x="826" y="789" font-size="14.3" font-weight="650" fill="#1d2f4a">Resilience</text>
     <text x="826" y="809" font-size="12.1" fill="#62738c">retry + backoff · JSON repair</text>
     <text x="826" y="828" font-size="11.3" fill="#8895a8">proxy fallback · 300 s silence timeout</text>
     <text x="1159" y="789" font-size="14.3" font-weight="650" fill="#1d2f4a">Export tools</text>
-    <text x="1159" y="809" font-size="12.1" fill="#62738c">JSON dump · CSV · overlay PNG</text>
-    <text x="1159" y="828" font-size="11.3" fill="#8895a8">bboxes drawn only on the OCR path</text>
+    <text x="1159" y="809" font-size="12.1" fill="#62738c">JSON dump · CSV tables</text>
+    <text x="1159" y="828" font-size="11.3" fill="#8895a8">one file per image, from MenuResult</text>
   </g>
 
   <line x1="800" y1="868" x2="800" y2="898" stroke="#93a1b4" stroke-width="1.6" marker-end="url(#arrow)"/>
@@ -187,7 +181,7 @@
     <text x="493" y="975" font-size="14.3" font-weight="650" fill="#1d2f4a">Event log</text>
     <text x="493" y="995" font-size="12.1" fill="#62738c">data/events.jsonl</text>
     <text x="826" y="975" font-size="14.3" font-weight="650" fill="#1d2f4a">Run artefacts</text>
-    <text x="826" y="995" font-size="12.1" fill="#62738c">out/*.json · overlays · logs</text>
+    <text x="826" y="995" font-size="12.1" fill="#62738c">out/*.json · CSV · logs</text>
     <text x="1159" y="975" font-size="14.3" font-weight="650" fill="#1d2f4a">Public demo</text>
     <text x="1159" y="995" font-size="12.1" fill="#62738c">deployed Streamlit link</text>
   </g>
@@ -195,7 +189,7 @@
   <!-- ── footer ─────────────────────────────────────────────── -->
   <line x1="120" y1="1050" x2="1480" y2="1050" stroke="#e6ecf3" stroke-width="1"/>
   <text x="120" y="1074" font-size="11.5" fill="#7d8b9e">Runtime: <tspan font-weight="600" fill="#55657b">streamlit run streamlit_app.py</tspan> · deploy/start.sh binds $PORT on 0.0.0.0 · Python 3.10 · Streamlit 1.65 · Pydantic 2.9</text>
-  <text x="1480" y="1074" font-size="11.5" fill="#7d8b9e" text-anchor="end">measured: 87 s per 21-dish board (vision) · 150–300 s (OCR) · 197 unit tests</text>
+  <text x="1480" y="1074" font-size="11.5" fill="#7d8b9e" text-anchor="end">measured: 87 s per 21-dish board · 162 unit tests</text>
 </svg>
 </body>
 </html>

@@ -96,7 +96,8 @@ DEFAULT_WEIGHTS = Weights()
 # --------------------------------------------------------------------------- #
 # Checked in this order. A match on the model's `category` always wins; the
 # printed Chinese name is consulted only when the category does not match, since
-# OCR text is ground truth while a category is the model's opinion.
+# The transcribed name is ground truth while a category is the model's
+# opinion.
 _SLOT_ORDER: tuple[str, ...] = ("soup", "staple", "protein", "vegetable", "drink")
 
 _SLOT_KEYWORDS: dict[str, tuple[str, ...]] = {

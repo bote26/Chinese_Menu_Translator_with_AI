@@ -17,12 +17,13 @@ Measured on four boards from the same shop (one call each, this module):
     test7   248 s, all names lost 64 s, 10/10 correct
     test8   308 s, tag stole ¥8   25 s, 11/12 correct
 
-So the price authority is no longer OCR coordinates but `parse_price`, applied to
-the price *string* the model transcribed. That keeps one cheap guarantee (no
-invented numbers, units parsed by our code, not the model's) and drops a whole
-layer of fragile geometry. What it costs is the debug overlay: there are no
-boxes, so `result.boxes` stays empty in this mode. `extractor="ocr"` still
-exists for exactly that reason.
+So the price authority is `parse_price`, applied to the price *string* the model
+transcribed. That keeps one cheap guarantee (no invented numbers, units parsed by
+our code, not the model's) and drops a whole layer of fragile geometry. The cost
+was the debug overlay - there are no boxes, because nothing local reads the
+pixels any more - and that is why the OCR path was later removed outright: it was
+never faster than the single call above, and it was wrong on exactly the boards
+this project exists for.
 
 Everything here is pure: no network, no Streamlit. The HTTP call belongs to the
 client in `llm.py`, which the pipeline drives.
@@ -39,9 +40,20 @@ from typing import Any
 from PIL import Image, ImageOps
 
 from .config import Settings
-from .layout import has_cjk, parse_price
 from .models import DishInfo, EnrichedItem
-from .pricing import format_price
+from .pricing import format_price, parse_price
+
+_CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+
+
+def has_cjk(text: str) -> bool:
+    """True when the line carries at least one Chinese character.
+
+    A model reply can echo a price or an English-only row as if it were a dish
+    name; requiring CJK keeps those out of the menu.
+    """
+    return bool(_CJK_RE.search(text))
+
 
 VISION_PROMPT = """\
 You are a Chinese-menu analyst with vision. The photo shows a Chinese restaurant \
@@ -258,9 +270,6 @@ def parse_vision_rows(
                 currency=currency,
                 price_display=format_price(price_value, currency),
                 section=section,
-                # No OCR ran, so there is no per-box score. The model's own
-                # confidence lives on `dish.confidence`.
-                ocr_confidence=0.0,
                 en_printed=str(raw.get("en_printed") or "").strip(),
                 dish=info,
             )

@@ -84,7 +84,7 @@ class DishIdentityTests(unittest.TestCase):
     def test_full_width_characters_fold(self):
         self.assertEqual(name_key("卤蛋（２个）"), name_key("卤蛋"))
 
-    def test_ocr_confusable_glyphs_merge(self):
+    def test_confusable_glyphs_merge(self):
         self.assertEqual(name_key("蜜汁叉烧"), name_key("密汁叉烧"))
 
     def test_a_different_ingredient_is_a_different_dish(self):
@@ -95,7 +95,7 @@ class DishIdentityTests(unittest.TestCase):
             match_key("酸辣土豆片", ["酸辣土豆丝"]), name_key("酸辣土豆丝")
         )
 
-    def test_match_key_resolves_ocr_damage_but_not_a_different_dish(self):
+    def test_match_key_resolves_transcription_damage_but_not_a_different_dish(self):
         self.assertEqual(match_key("密汁叉烧", ["蜜汁叉烧"]), name_key("蜜汁叉烧"))
         self.assertEqual(match_key("水煮鱼", ["水煮牛肉"]), name_key("水煮鱼"))
 

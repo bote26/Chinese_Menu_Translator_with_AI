@@ -3,17 +3,16 @@
 Public entry point:
 
     from menu_vision import scan_menu
-    result = scan_menu("menu.jpg")          # vision model, one call
-    result = scan_menu("menu.jpg", extractor="ocr")  # easyocr + text model
+    result = scan_menu("menu.jpg")          # one multimodal call reads the board
     for item in result.items:
         print(item.cn, item.price_display, item.dish.en, item.dish.description)
 
-See `pipeline.scan_menu` for the full contract and `vision.py` for why the
-vision extractor is the default.
+See `pipeline.scan_menu` for the full contract and `vision.py` for why one
+vision call replaced the OCR-plus-text-model pipeline.
 """
 
 from .config import Settings
-from .models import DishInfo, EnrichedItem, MenuResult, OcrBox, RawItem
+from .models import DishInfo, EnrichedItem, MenuResult
 from .pipeline import scan_menu
 
 __all__ = [
@@ -21,7 +20,5 @@ __all__ = [
     "DishInfo",
     "EnrichedItem",
     "MenuResult",
-    "OcrBox",
-    "RawItem",
     "scan_menu",
 ]

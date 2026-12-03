@@ -1,7 +1,8 @@
-"""Tests for the deterministic price commentary.
+"""Tests for price parsing and the deterministic price commentary.
 
 The model used to write this text; it produced three "cheapest rice dish"
-claims on one board. These tests pin the arithmetic.
+claims on one board. These tests pin the arithmetic, and the parsing tests pin
+what the model's transcribed price *string* is allowed to become.
 """
 
 from __future__ import annotations
@@ -14,7 +15,50 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from menu_vision.models import DishInfo, EnrichedItem  # noqa: E402
-from menu_vision.pricing import NO_PRICE, annotate_prices  # noqa: E402
+from menu_vision.pricing import NO_PRICE, annotate_prices, parse_price  # noqa: E402
+
+
+class TestPriceParsing(unittest.TestCase):
+    def test_accepts_common_price_shapes(self):
+        cases = {
+            "11元": 11.0,
+            "15 元": 15.0,
+            "¥7.65": 7.65,
+            "￥12": 12.0,
+            "18": 18.0,
+            "12.5块": 12.5,
+            "RMB 20": 20.0,
+            "30元起": 30.0,
+            "44/份": 44.0,
+            # Cantonese roast shops price by portion or per half bird, with no 元
+            # at all. These used to parse as dish *names* ("88例"), so every such
+            # row became a phantom dish with no price.
+            "88例": 88.0,
+            "68例": 68.0,
+            "50元半只": 50.0,
+            "28元/份": 28.0,
+            # Per-unit prices that also print how many units: "12元/15个" is
+            # 12 yuan for 15 pieces (small wontons on a bilingual board).
+            "16元/15个": 16.0,
+            "16元14个": 16.0,
+            "12元/15个": 12.0,
+            "8元/笼": 8.0,
+            "8元/7个": 8.0,
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                result = parse_price(text)
+                self.assertIsNotNone(result, f"{text!r} should parse as a price")
+                self.assertEqual(result[0], expected)
+
+    def test_repairs_currency_symbol_confused_with_cjk(self):
+        # Observed on a phone screenshot: "¥7.65" read as "苹7.65".
+        self.assertEqual(parse_price("苹7.65")[0], 7.65)
+
+    def test_rejects_text_that_is_not_a_price(self):
+        for text in ["销量96", "1条评价", "酸辣土豆丝", "第12号", "11元12元", ""]:
+            with self.subTest(text=text):
+                self.assertIsNone(parse_price(text))
 
 
 def item(name: str, price: float | None, category: str = "rice bowl",

@@ -92,21 +92,21 @@
 
     <text x="492" y="419" font-size="15" font-weight="700" fill="#1d2f4a">Vision extractor</text>
     <text x="492" y="444" font-size="12.2" fill="#62738c">encode + one multimodal call</text>
-    <text x="492" y="466" font-size="11.6" fill="#8895a8">reads the board, names the dishes</text>
-    <text x="492" y="486" font-size="11.6" fill="#8895a8">default path · ~87 s · no coordinates</text>
+    <text x="492" y="466" font-size="11.6" fill="#8895a8">reads the board and explains each dish</text>
+    <text x="492" y="486" font-size="11.6" fill="#8895a8">the only reader · ~87 s · no coordinates</text>
     <text x="492" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ items, prices, dish info</text>
 
-    <text x="834" y="419" font-size="15" font-weight="700" fill="#1d2f4a">OCR extractor</text>
-    <text x="834" y="444" font-size="12.2" fill="#62738c">easyocr → layout.py row grouping</text>
-    <text x="834" y="466" font-size="11.6" fill="#8895a8">every price stays tied to its box</text>
-    <text x="834" y="486" font-size="11.6" fill="#8895a8">optional dependency · 150–300 s</text>
-    <text x="834" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ items + bounding boxes</text>
+    <text x="834" y="419" font-size="15" font-weight="700" fill="#1d2f4a">Pricing · Meal builder</text>
+    <text x="834" y="444" font-size="12.2" fill="#62738c">parse, compare, then fill the table</text>
+    <text x="834" y="466" font-size="11.6" fill="#8895a8">8-component score · hard filters</text>
+    <text x="834" y="486" font-size="11.6" fill="#8895a8">only the user's own filters exclude</text>
+    <text x="834" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ plan, shortlist, price table</text>
 
-    <text x="1176" y="419" font-size="15" font-weight="700" fill="#1d2f4a">Pricing · Recommend · Advisor</text>
-    <text x="1176" y="444" font-size="12.2" fill="#62738c">arithmetic and rules, not prose</text>
-    <text x="1176" y="466" font-size="11.6" fill="#8895a8">8-component score · hard filters</text>
-    <text x="1176" y="486" font-size="11.6" fill="#8895a8">computed answer before the model</text>
-    <text x="1176" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ plan, shortlist, answer</text>
+    <text x="1176" y="419" font-size="15" font-weight="700" fill="#1d2f4a">Advisor</text>
+    <text x="1176" y="444" font-size="12.2" fill="#62738c">answer from the scanned facts</text>
+    <text x="1176" y="466" font-size="11.6" fill="#8895a8">intent matched, then computed</text>
+    <text x="1176" y="486" font-size="11.6" fill="#8895a8">the model only writes it up</text>
+    <text x="1176" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ answer, or an honest refusal</text>
   </g>
 
   <line x1="344" y1="604" x2="344" y2="556" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
@@ -132,9 +132,9 @@
     <text x="150" y="745" font-size="11.6" fill="#8895a8">reasoning held at low for latency</text>
 
     <text x="606" y="680" font-size="15" font-weight="700" fill="#1d2f4a">glm-5.3-flash</text>
-    <text x="606" y="703" font-size="12.2" fill="#62738c">translation and classification, batched</text>
-    <text x="606" y="725" font-size="11.6" fill="#8895a8">reasoning always on — cannot be disabled</text>
-    <text x="606" y="745" font-size="11.6" fill="#8895a8">JSON mode off: it collapses arrays</text>
+    <text x="606" y="703" font-size="12.2" fill="#62738c">prose for the advisor, on demand</text>
+    <text x="606" y="725" font-size="11.6" fill="#8895a8">reached only if the computed answer is thin</text>
+    <text x="606" y="745" font-size="11.6" fill="#8895a8">reasoning always on — cannot be disabled</text>
 
     <text x="1062" y="680" font-size="15" font-weight="700" fill="#1d2f4a">No model at all</text>
     <text x="1062" y="703" font-size="12.2" fill="#62738c">pricing, scoring, filtering, budget</text>
@@ -171,15 +171,15 @@
     <text x="598" y="885" font-size="11.6" fill="#62738c">MenuResult is the contract</text>
     <text x="902" y="863" font-size="13.2" font-weight="650" fill="#1d2f4a">requests</text>
     <text x="902" y="885" font-size="11.6" fill="#62738c">plain HTTPS · no vendor SDK</text>
-    <text x="1206" y="863" font-size="13.2" font-weight="650" fill="#1d2f4a">easyocr</text>
-    <text x="1206" y="885" font-size="11.6" fill="#62738c">optional · pulls PyTorch</text>
+    <text x="1206" y="863" font-size="13.2" font-weight="650" fill="#1d2f4a">Pillow</text>
+    <text x="1206" y="885" font-size="11.6" fill="#62738c">encode · EXIF · downscale</text>
 
     <text x="598" y="949" font-size="13.2" font-weight="650" fill="#1d2f4a">JSON repair + retry</text>
     <text x="598" y="971" font-size="11.6" fill="#62738c">backoff · proxy fallback</text>
     <text x="902" y="949" font-size="13.2" font-weight="650" fill="#1d2f4a">Plain JSON storage</text>
     <text x="902" y="971" font-size="11.6" fill="#62738c">profile.json · events.jsonl</text>
     <text x="1206" y="949" font-size="13.2" font-weight="650" fill="#1d2f4a">unittest</text>
-    <text x="1206" y="971" font-size="11.6" fill="#62738c">197 tests + AppTest smoke</text>
+    <text x="1206" y="971" font-size="11.6" fill="#62738c">162 tests + AppTest smoke</text>
   </g>
 
   <!-- footer -->

@@ -62,15 +62,9 @@ def _env_int(name: str, default: int) -> int:
 
 @dataclass(frozen=True)
 class Settings:
-    # --- Extractor -------------------------------------------------------
-    # Which layer reads the photo. This is the main architectural switch.
-    #   "vision" - one multimodal call reads the board *and* explains every
-    #              dish. 20-70 s per photo, best accuracy on real phone photos,
-    #              but it returns no coordinates.
-    #   "ocr"    - easyocr + geometric layout + a text-only model call.
-    #              Slower (150-300 s on these boards) and it misreads dense
-    #              Chinese, but every price is tied to a box you can inspect.
-    extractor: str = "vision"
+    # --- Reader ----------------------------------------------------------
+    # One multimodal call reads the board *and* explains every dish: 20-70 s per
+    # photo, best accuracy on real phone photos, but it returns no coordinates.
     vision_model: str = "glm-4.5v"
     # The photo is re-encoded before upload (EXIF rotation applied, RGB, JPEG).
     # Only genuinely huge images are shrunk: a 4-column board loses legibility
@@ -88,28 +82,6 @@ class Settings:
     # nothing here; leave it off rather than risk the glm-5 truncation bug.
     vision_json_mode: bool = False
 
-    # --- OCR -------------------------------------------------------------
-    # ch_sim + en: menus mix Chinese with digits / latin ("Cola", "¥").
-    ocr_langs: tuple[str, ...] = ("ch_sim", "en")
-    ocr_gpu: bool = False
-    # Boxes below this OCR score are dropped. Watermarks and decorative
-    # borders consistently land at 0.00-0.25, real menu text at 0.9+.
-    min_confidence: float = 0.30
-    # Price glyphs are small and often anti-aliased, so easyocr scores them far
-    # lower than dish names (a real "¥7.65" came back at 0.07). A box that is
-    # unmistakably a price survives down to this floor, which recovers prices
-    # without letting watermarks in - they are never price-shaped.
-    price_conf_floor: float = 0.0
-    # Upscale small photos before OCR; easyocr degrades on tiny text.
-    upscale_below_width: int = 900
-
-    # --- Layout ----------------------------------------------------------
-    # Max vertical centre offset, as a fraction of glyph height, for two boxes
-    # to count as the same row.
-    row_tolerance: float = 0.55
-    # A box this many times taller than the median is a title/section header.
-    header_height_ratio: float = 1.45
-
     # --- LLM -------------------------------------------------------------
     # Any OpenAI-compatible endpoint works: Zhipu GLM, DeepSeek, Qwen/DashScope,
     # Moonshot, OpenAI. Swap provider with MENU_LLM_BASE_URL + MENU_LLM_MODEL.
@@ -122,7 +94,6 @@ class Settings:
     # 23-dish board measured 90 s for one call, so 90 s would abort mid-scan.
     # This is a read timeout (no bytes received), not a total budget.
     llm_timeout: float = 300.0
-    llm_batch_size: int = 40
     llm_temperature: float = 0.2
     # Free tiers answer 429 ("model overloaded") routinely, so retries matter
     # more than raw price here. Backoff doubles on each attempt.
@@ -168,29 +139,16 @@ class Settings:
         _load_dotenv()
         defaults = cls()
         return cls(
-            extractor=os.getenv("MENU_EXTRACTOR", defaults.extractor),
             vision_model=os.getenv("MENU_VISION_MODEL", defaults.vision_model),
             vision_max_side=_env_int("MENU_VISION_MAX_SIDE", defaults.vision_max_side),
             vision_jpeg_quality=_env_int("MENU_VISION_QUALITY", defaults.vision_jpeg_quality),
             vision_timeout=_env_float("MENU_VISION_TIMEOUT", defaults.vision_timeout),
             vision_thinking=os.getenv("MENU_VISION_THINKING", defaults.vision_thinking),
             vision_json_mode=_env_bool("MENU_VISION_JSON_MODE", defaults.vision_json_mode),
-            ocr_langs=tuple(
-                lang.strip()
-                for lang in os.getenv("MENU_OCR_LANGS", ",".join(defaults.ocr_langs)).split(",")
-                if lang.strip()
-            ),
-            ocr_gpu=_env_bool("MENU_OCR_GPU", defaults.ocr_gpu),
-            min_confidence=_env_float("MENU_MIN_CONFIDENCE", defaults.min_confidence),
-            price_conf_floor=_env_float("MENU_PRICE_CONF_FLOOR", defaults.price_conf_floor),
-            upscale_below_width=_env_int("MENU_UPSCALE_BELOW", defaults.upscale_below_width),
-            row_tolerance=_env_float("MENU_ROW_TOLERANCE", defaults.row_tolerance),
-            header_height_ratio=_env_float("MENU_HEADER_RATIO", defaults.header_height_ratio),
             llm_base_url=os.getenv("MENU_LLM_BASE_URL", defaults.llm_base_url),
             llm_api_key=os.getenv("MENU_LLM_API_KEY", os.getenv("OPENAI_API_KEY", "")),
             llm_model=os.getenv("MENU_LLM_MODEL", defaults.llm_model),
             llm_timeout=_env_float("MENU_LLM_TIMEOUT", defaults.llm_timeout),
-            llm_batch_size=_env_int("MENU_LLM_BATCH", defaults.llm_batch_size),
             llm_max_retries=_env_int("MENU_LLM_RETRIES", defaults.llm_max_retries),
             llm_retry_backoff=_env_float("MENU_LLM_BACKOFF", defaults.llm_retry_backoff),
             llm_proxy=os.getenv("MENU_LLM_PROXY", defaults.llm_proxy),

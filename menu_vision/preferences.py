@@ -82,7 +82,9 @@ _LOCK = threading.Lock()
 # --------------------------------------------------------------------------- #
 # Dish identity
 # --------------------------------------------------------------------------- #
-# OCR confusions actually observed on this project's boards. This is data, not
+# Transcription confusions actually observed on this project's boards (recorded
+# when a local OCR engine read them, and the same slips a vision model makes).
+# This is data, not
 # fuzz: a generic "one character differs" rule would merge 酸辣土豆丝 with
 # 酸辣土豆片, which are two different dishes. Both members of a pair map to one
 # representative, so the mapping is order-independent.
@@ -135,7 +137,7 @@ def match_key(cn: str, known: Iterable[str] = ()) -> str:
     """Resolve `cn` against names already in the history.
 
     Returns an existing key when the printed name is a near-miss of one the app
-    has seen (multi-character OCR damage survives the confusable table), else the
+    has seen (multi-character damage survives the confusable table), else the
     normalised name itself. Called at *write* time so the key is decided once and
     stays stable; aggregation afterwards is a plain group-by.
     """
@@ -251,9 +253,9 @@ DEFAULT_PROFILE = TasteProfile()
 class PreferenceEvent(BaseModel):
     """One thing the user did, with the dish as it looked at that moment.
 
-    The snapshot is the point. `EnrichedItem.id` is positional - it is
-    `len(items)+1` on the vision path and `index` on the OCR path - so re-scanning
-    the same board after one dropped line re-points every id after it. Storing a
+    The snapshot is the point. `EnrichedItem.id` is positional - one-based and
+    dense, so re-scanning the same board after one dropped line re-points every
+    id after it. Storing a
     reference would silently attach "I liked this" to a different dish.
     """
 

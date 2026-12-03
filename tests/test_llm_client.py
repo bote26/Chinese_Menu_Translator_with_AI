@@ -1,4 +1,4 @@
-"""Tests for the LLM layer: request shape, JSON recovery, and merging.
+"""Tests for the LLM layer: request shape, JSON recovery, retries.
 
 Runs a throwaway OpenAI-compatible server on localhost, so the real
 `OpenAICompatibleClient` code path (HTTP + parsing + retries) is exercised
@@ -21,15 +21,20 @@ from menu_vision.config import Settings  # noqa: E402
 from menu_vision.llm import (  # noqa: E402
     LLMError,
     OpenAICompatibleClient,
-    OfflineStubClient,
     _DIRECT,
     _extract_json,
-    build_system_prompt,
-    build_user_prompt,
-    parse_dish_info,
     resolve_proxy,
 )
-from menu_vision.pipeline import scan_menu  # noqa: E402
+
+
+def json_call(client, system: str = "sys", user: str = "user"):
+    """The JSON path as the app calls it: a ready-made message list."""
+    return client.chat_json_messages(
+        [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
+    )
 
 
 class _Recorder:
@@ -114,22 +119,6 @@ class TestJsonRecovery(unittest.TestCase):
             _extract_json("I cannot help with that.")
 
 
-class TestDishInfoCoercion(unittest.TestCase):
-    def test_clamps_and_defaults_bad_values(self):
-        info = parse_dish_info(
-            {"id": 1, "is_dish": True, "spice_level": 9, "confidence": "high",
-             "ingredients": "potato", "vegetarian": "yes"}
-        )
-        self.assertEqual(info.spice_level, 3)       # clamped
-        self.assertEqual(info.confidence, 0.0)      # unparseable -> 0
-        self.assertEqual(info.ingredients, [])      # wrong type -> empty
-        self.assertIsNone(info.vegetarian)          # non-bool -> None
-
-    def test_ignores_unknown_keys(self):
-        info = parse_dish_info({"id": 1, "is_dish": True, "banana": 5})
-        self.assertFalse(hasattr(info, "banana"))
-
-
 class TestOpenAICompatibleClient(unittest.TestCase):
     def setUp(self):
         self.recorder = _Recorder()
@@ -146,7 +135,7 @@ class TestOpenAICompatibleClient(unittest.TestCase):
 
     def test_sends_expected_request(self):
         self.recorder.content = '[{"id": 1, "is_dish": true}]'
-        result = self.client.chat_json("sys", "user")
+        result = json_call(self.client, "sys", "user")
         self.assertEqual(result, [{"id": 1, "is_dish": True}])
 
         sent = self.recorder.requests[0]
@@ -159,17 +148,17 @@ class TestOpenAICompatibleClient(unittest.TestCase):
     def test_unwraps_items_object(self):
         # json_object mode sometimes forces an object wrapper.
         self.recorder.content = '{"items": [{"id": 7, "is_dish": true}]}'
-        self.assertEqual(self.client.chat_json("s", "u"), [{"id": 7, "is_dish": True}])
+        self.assertEqual(json_call(self.client, "s", "u"), [{"id": 7, "is_dish": True}])
 
     def test_unwraps_entries_object(self):
         """glm-5.x names the json_object wrapper "entries", not "items"."""
         self.recorder.content = '{"entries": [{"id": 11, "is_dish": true}]}'
-        self.assertEqual(self.client.chat_json("s", "u"), [{"id": 11, "is_dish": True}])
+        self.assertEqual(json_call(self.client, "s", "u"), [{"id": 11, "is_dish": True}])
 
     def test_unwraps_unknown_single_list_key(self):
         # Any lone top-level array is the payload, whatever it is called.
         self.recorder.content = '{"dishes_found": [{"id": 12}]}'
-        self.assertEqual(self.client.chat_json("s", "u"), [{"id": 12}])
+        self.assertEqual(json_call(self.client, "s", "u"), [{"id": 12}])
 
     def test_drops_json_mode_when_only_one_record_comes_back(self):
         """glm-5.3-flash answers json_object mode with a single record.
@@ -181,7 +170,7 @@ class TestOpenAICompatibleClient(unittest.TestCase):
             '{"id": 1, "is_dish": true}',
             '[{"id": 1}, {"id": 2}]',
         ]
-        self.assertEqual(self.client.chat_json("s", "u"), [{"id": 1}, {"id": 2}])
+        self.assertEqual(json_call(self.client, "s", "u"), [{"id": 1}, {"id": 2}])
         self.assertIn("response_format", self.recorder.requests[0]["body"])
         self.assertNotIn("response_format", self.recorder.requests[-1]["body"])
 
@@ -191,13 +180,13 @@ class TestOpenAICompatibleClient(unittest.TestCase):
             llm_base_url=self.settings.llm_base_url, llm_api_key="k",
             llm_model="glm-5.3-flash", llm_timeout=10, llm_json_mode=False,
         ))
-        client.chat_json("s", "u")
+        json_call(client, "s", "u")
         self.assertNotIn("response_format", self.recorder.requests[0]["body"])
 
     def test_retries_once_after_server_error(self):
         self.recorder.fail_next = 1
         self.recorder.content = '[{"id": 3}]'
-        self.assertEqual(self.client.chat_json("s", "u"), [{"id": 3}])
+        self.assertEqual(json_call(self.client, "s", "u"), [{"id": 3}])
         self.assertEqual(len(self.recorder.requests), 2)
 
     def test_raises_when_server_keeps_failing(self):
@@ -207,7 +196,7 @@ class TestOpenAICompatibleClient(unittest.TestCase):
             llm_model="m", llm_timeout=10, llm_max_retries=0,
         ))
         with self.assertRaises(LLMError):
-            client.chat_json("s", "u")
+            json_call(client, "s", "u")
 
 
     def test_drops_unsupported_params_and_still_succeeds(self):
@@ -218,7 +207,7 @@ class TestOpenAICompatibleClient(unittest.TestCase):
         """
         self.recorder.reject_json_mode = True
         self.recorder.content = '[{"id": 4, "is_dish": true}]'
-        self.assertEqual(self.client.chat_json("s", "u"), [{"id": 4, "is_dish": True}])
+        self.assertEqual(json_call(self.client, "s", "u"), [{"id": 4, "is_dish": True}])
         first = self.recorder.requests[0]["body"]
         self.assertIn("response_format", first)
         self.assertIn("thinking", first)
@@ -228,7 +217,7 @@ class TestOpenAICompatibleClient(unittest.TestCase):
     def test_sends_reasoning_level_by_default(self):
         """Extraction wants the lightest level: reasoning tokens bill as output."""
         self.recorder.content = '[{"id": 5}]'
-        self.client.chat_json("s", "u")
+        json_call(self.client, "s", "u")
         self.assertEqual(
             self.recorder.requests[0]["body"]["thinking"],
             {"type": "enabled", "level": "low"},
@@ -240,7 +229,7 @@ class TestOpenAICompatibleClient(unittest.TestCase):
             llm_base_url=self.settings.llm_base_url, llm_api_key="k",
             llm_model="m", llm_timeout=10, llm_thinking="disabled",
         ))
-        client.chat_json("s", "u")
+        json_call(client, "s", "u")
         self.assertEqual(self.recorder.requests[0]["body"]["thinking"], {"type": "disabled"})
 
     def test_falls_back_to_a_level_when_model_always_reasons(self):
@@ -251,7 +240,7 @@ class TestOpenAICompatibleClient(unittest.TestCase):
             llm_base_url=self.settings.llm_base_url, llm_api_key="k",
             llm_model="glm-5.3-flash", llm_timeout=10, llm_thinking="disabled",
         ))
-        self.assertEqual(client.chat_json("s", "u"), [{"id": 8}])
+        self.assertEqual(json_call(client, "s", "u"), [{"id": 8}])
         bodies = [request["body"] for request in self.recorder.requests]
         self.assertEqual(bodies[0]["thinking"], {"type": "disabled"})
         self.assertEqual(bodies[-1]["thinking"], {"type": "enabled", "level": "low"})
@@ -265,9 +254,9 @@ class TestOpenAICompatibleClient(unittest.TestCase):
             llm_base_url=self.settings.llm_base_url, llm_api_key="k",
             llm_model="glm-5.3-flash", llm_timeout=10, llm_thinking="disabled",
         ))
-        client.chat_json("s", "u")
+        json_call(client, "s", "u")
         before = len(self.recorder.requests)
-        client.chat_json("s", "u")
+        json_call(client, "s", "u")
         self.assertEqual(len(self.recorder.requests) - before, 1)
         self.assertEqual(self.recorder.requests[-1]["body"]["thinking"],
                          {"type": "enabled", "level": "low"})
@@ -278,89 +267,17 @@ class TestOpenAICompatibleClient(unittest.TestCase):
             llm_base_url=self.settings.llm_base_url, llm_api_key="k",
             llm_model="m", llm_timeout=10, llm_thinking="auto",
         ))
-        client.chat_json("s", "u")
+        json_call(client, "s", "u")
         self.assertNotIn("thinking", self.recorder.requests[0]["body"])
 
     def test_records_token_usage(self):
         self.recorder.content = '[{"id": 7}]'
-        self.client.chat_json("s", "u")
+        json_call(self.client, "s", "u")
         self.assertIn("prompt_tokens", self.client.last_usage)
 
     def test_requires_api_key(self):
         with self.assertRaises(LLMError):
             OpenAICompatibleClient(Settings(llm_api_key=""))
-
-
-class TestPrompt(unittest.TestCase):
-    def test_payload_carries_chinese_name_and_price(self):
-        prompt = build_user_prompt([{"id": 1, "cn": "酸辣土豆丝", "price": "11元",
-                                     "price_value": 11.0, "section": None}])
-        self.assertIn("酸辣土豆丝", prompt)
-        self.assertIn("11元", prompt)
-        self.assertIn('"id":1', prompt.replace(" ", ""))
-
-    def test_system_prompt_names_target_language(self):
-        self.assertIn("English", build_system_prompt(Settings()))
-        self.assertIn("Spanish", build_system_prompt(Settings(target_language="Spanish")))
-
-
-class TestMergeIntoResult(unittest.TestCase):
-    """The pipeline must attach model output by id and honour is_dish."""
-
-    class FakeClient:
-        model = "fake-model"
-
-        def chat_json(self, system, user):
-            start = user.find("[")
-            records = json.loads(user[start:])
-            out = []
-            for record in records:
-                keeps = "份" not in record["cn"]
-                out.append({
-                    "id": record["id"], "is_dish": keeps, "cn": record["cn"],
-                    "pinyin": "suan la tu dou si", "en": "Hot and Sour Shredded Potato",
-                    "description": "Shredded potato stir-fried with vinegar and chili.",
-                    "ingredients": ["potato", "dried chili", "vinegar"],
-                    "category": "vegetable", "spice_level": 2, "vegetarian": True,
-                    "allergens": [], "price_comment": "Cheap for a canteen dish.",
-                    "confidence": 0.9, "reason": "" if keeps else "unit word",
-                })
-            return out
-
-    def test_merges_translation_and_drops_non_dishes(self):
-        image = ROOT / "test.jpg"
-        if not image.exists():
-            self.skipTest("test.jpg not present")
-        result = scan_menu(image, client=self.FakeClient(), extractor="ocr")
-        self.assertEqual(result.llm_model, "fake-model")
-        self.assertTrue(result.items)
-        first = result.items[0]
-        self.assertEqual(first.cn, "酸辣土豆丝")
-        self.assertEqual(first.price_display, "¥11")
-        self.assertEqual(first.dish.en, "Hot and Sour Shredded Potato")
-        self.assertEqual(first.dish.spice_level, 2)
-        self.assertFalse(result.dropped)
-
-    def test_llm_failure_keeps_ocr_result_with_warning(self):
-        class Broken:
-            model = "broken"
-
-            def chat_json(self, system, user):
-                raise LLMError("upstream down")
-
-        result = scan_menu(ROOT / "test.jpg", client=Broken(), extractor="ocr")
-        self.assertEqual(len(result.items), 21)  # OCR work is not thrown away
-        self.assertTrue(any("LLM enrichment failed" in w for w in result.warnings))
-
-
-class TestOfflineStub(unittest.TestCase):
-    def test_stub_flags_ui_noise(self):
-        records = [{"id": 1, "cn": "选规格", "price": None, "price_value": None, "section": None},
-                   {"id": 2, "cn": "酸辣土豆丝", "price": "11元", "price_value": 11.0, "section": None}]
-        reply = OfflineStubClient().chat_json("sys", build_user_prompt(records))
-        flags = {item["cn"]: item["is_dish"] for item in reply}
-        self.assertFalse(flags["选规格"])
-        self.assertTrue(flags["酸辣土豆丝"])
 
 
 class TestChatText(unittest.TestCase):
@@ -388,7 +305,7 @@ class TestChatText(unittest.TestCase):
         # JSON the reader would see verbatim.
         self.assertNotIn("response_format", self.recorder.requests[0]["body"])
 
-    def test_retries_like_chat_json(self):
+    def test_retries_like_the_json_path(self):
         self.recorder.content = "Answer."
         self.recorder.fail_status = 500
         self.recorder.fail_next = 1
@@ -401,11 +318,6 @@ class TestChatText(unittest.TestCase):
         self.assertEqual(
             self.client.chat_text([{"role": "user", "content": "q"}]), "Mild."
         )
-
-    def test_offline_stub_refuses_rather_than_pretending(self):
-        with self.assertRaises(LLMError):
-            OfflineStubClient().chat_text([{"role": "user", "content": "q"}])
-
 
 class TestProxyHandling(unittest.TestCase):
     """A dead local proxy must degrade to a direct connection, not fail a scan.
@@ -446,7 +358,7 @@ class TestProxyHandling(unittest.TestCase):
         recorder = _Recorder()
         recorder.content = '[{"id": 1, "is_dish": true}]'
         client = self._client_for(recorder)
-        self.assertEqual(client.chat_json("s", "u"), [{"id": 1, "is_dish": True}])
+        self.assertEqual(json_call(client, "s", "u"), [{"id": 1, "is_dish": True}])
         self.assertIsNotNone(client.proxy_bypassed)
         # Exactly one model call reached the server: the proxy failure was
         # healed inline, it did not eat the retry budget or duplicate a request.
@@ -456,8 +368,8 @@ class TestProxyHandling(unittest.TestCase):
         recorder = _Recorder()
         recorder.content = '[{"id": 2}]'
         client = self._client_for(recorder)
-        client.chat_json("s", "u")
-        client.chat_json("s", "u")
+        json_call(client, "s", "u")
+        json_call(client, "s", "u")
         self.assertEqual(len(recorder.requests), 2)
         self.assertEqual(client._proxy, _DIRECT)
 

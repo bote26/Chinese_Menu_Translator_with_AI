@@ -10,8 +10,8 @@ described.
 
 ```
 $ python -m menu_vision.cli test.jpg
-=== test.jpg  1160x653  extractor=vision  vision=glm-4.5v
-    {'extractor': 'vision', 'image_kb': 104.4, 'tokens': {...}, 'items_returned': 21, 'total_ms': 86922.7}
+=== test.jpg  1160x653  vision=glm-4.5v
+    {'explain': True, 'encode_ms': 131.2, 'image_kb': 104.4, 'vision_ms': 86791.5, 'items_returned': 21, 'total_ms': 86922.7}
    1. 酸辣土豆丝  ¥11  ->  Hot and Sour Shredded Potato
       pinyin: suān là tǔ dòu sī   spice: 2/3   veg: True   cat: vegetable dish
       Thinly shredded potatoes stir-fried with chili peppers and vinegar, creating a classic
@@ -29,7 +29,7 @@ $ python -m menu_vision.cli test.jpg
 
 | | |
 |---|---|
-| **Read** | One multimodal call reads the board and returns every dish it can see. A slower OCR path (`easyocr` + geometric layout + a text-only model call) is available as an alternative and returns inspectable bounding boxes. |
+| **Read** | One multimodal call reads the board and returns every dish it can see. No OCR engine, no local image processing. |
 | **Translate** | Chinese name → pinyin + English name + a short description a foreigner can order from. |
 | **Classify** | Spice level, vegetarian, category, ingredients, allergens. |
 | **Price** | Prices are parsed, formatted and compared against the rest of the menu by arithmetic — cheapest dish, median, "above average for this section". |
@@ -63,7 +63,6 @@ Requires Python 3.10+ (developed on 3.10.4).
 python -m venv .venv
 .venv/Scripts/activate            # Windows;  source .venv/bin/activate elsewhere
 pip install -r requirements.txt
-pip install easyocr               # only if you want the OCR extractor
 ```
 
 Run the app:
@@ -77,8 +76,7 @@ Run the CLI (same pipeline, no browser):
 ```bash
 python -m menu_vision.cli test.jpg test2.jpg --json out/
 python -m menu_vision.cli test.jpg --no-llm          # transcribe names+prices only, fast
-python -m menu_vision.cli test.jpg --extractor ocr --overlay out/debug.png
-python -m menu_vision.cli test.jpg --vector          # show the payload sent to the model
+python -m menu_vision.cli test.jpg --vector          # show what the model transcribed
 ```
 
 `--no-llm` is the cheap path: it reads the photo but skips translation and
@@ -104,8 +102,7 @@ The important ones:
 | `MENU_LLM_API_KEY` | *(empty)* | Required. Falls back to `OPENAI_API_KEY` if unset. |
 | `MENU_LLM_BASE_URL` | `https://open.bigmodel.cn/api/paas/v4` | Any OpenAI-compatible endpoint. |
 | `MENU_LLM_MODEL` | `glm-5.3-flash` | Text model for translation and classification. |
-| `MENU_EXTRACTOR` | `vision` | `vision` (one multimodal call) or `ocr` (easyocr pipeline). |
-| `MENU_VISION_MODEL` | `glm-4.5v` | Model used by the vision extractor. |
+| `MENU_VISION_MODEL` | `glm-4.5v` | The multimodal model that reads the photo. |
 | `MENU_LLM_THINKING` | `low` | `low` / `high` / `max` / `disabled` / `auto`. |
 | `MENU_LLM_PROXY` | `auto` | `auto`, `off`, or an explicit URL. See below. |
 | `MENU_DATA_DIR` | `./data` | Where the taste profile and event log live. |
@@ -126,37 +123,30 @@ and retries direct on the first `ProxyError`; `off` never uses one.
 
 ## How it works
 
-Two extractors sit behind a single function, `menu_vision.pipeline.scan_menu()`, and
-converge on the same `MenuResult`. The UI, the CLI and any future HTTP layer never
-branch on which one ran.
+One reader sits behind a single function, `menu_vision.pipeline.scan_menu()`, and returns
+a `MenuResult`. The UI, the CLI and any future HTTP layer never branch on how the photo
+was read, because there is only one way:
 
 ```
-                    ┌──────────────── vision (default) ────────────────┐
+                    ┌──────────────────────────────────────────────────┐
  photo ──► encode ──┤ one multimodal call: read the board, explain the  ├──► items
-                    │ dishes. ~90 s. No coordinates.                    │
-                    └──────────────────────────────────────────────────┘
-
-                    ┌──────────────── ocr ─────────────────────────────┐
- photo ──► easyocr ─┤ boxes → geometric row grouping → price attach    │
-                    │ → text-only model call on {id, cn, price}        │
-                    │ 150-300 s. Every price tied to a box.            │
+                    │ dishes, price every line. ~90 s. No coordinates.  │
                     └──────────────────────────────────────────────────┘
                                         │
                           pricing · recommend · advisor
                           (arithmetic and rules, not prose)
 ```
 
-The vision path is the default because it is faster and far more accurate on real phone
-photos. The OCR path is kept because it can show you *where* it read something, which is
-what the `--overlay` debug image draws.
+A local OCR engine (`easyocr`) plus geometric row grouping used to sit in front of a
+text-only model, and it was removed: it misread dense Chinese dish names on exactly the
+phone photos this app is for, and it was never faster than the single call. What that
+cost was the debug overlay — there are no boxes, because nothing local reads the pixels.
 
 | Module | Responsibility |
 |---|---|
-| `pipeline.py` | Orchestration and the extractor switch. The seam for an HTTP layer. |
+| `pipeline.py` | Orchestration. The seam for an HTTP layer. |
 | `vision.py` | Image encoding and the multimodal prompt/parse. |
-| `ocr.py` | Thin `easyocr` wrapper. Imported lazily, so the rest of the package runs without it. |
-| `layout.py` | Flat OCR boxes → menu rows with prices attached. Pure functions, no OCR import. |
-| `llm.py` | OpenAI-compatible client: batching, retries with backoff, JSON repair, proxy fallback. |
+| `llm.py` | OpenAI-compatible client: retries with backoff, JSON repair, proxy fallback. |
 | `models.py` | Pydantic models: `MenuResult`, `EnrichedItem`, `DishInfo`. |
 | `pricing.py` | Price parsing, formatting and comparison. |
 | `recommend.py` | Meal construction and the eight-component score. |
@@ -184,7 +174,7 @@ questions), **Dishes** (per-dish detail), **Price table**, **Classification**, a
 "Your table" — party size, budget, restrictions — and the taste memory.
 
 Four sample photos are bundled and selectable in the app, each chosen to break a
-different assumption: `test7.jpg` (bilingual, soft focus — OCR reads no Chinese),
+different assumption: `test7.jpg` (bilingual, soft focus, small Chinese type),
 `test4.jpg` (four columns, left one cropped), `test.jpg` (printed canteen menu, 21
 prices), `test2.jpg` (skewers, no prices printed).
 
@@ -199,7 +189,6 @@ be `return scan_menu(await file.read()).model_dump()`:
 {
   "source": "test.jpg",
   "image_size": [1160, 653],
-  "extractor": "vision",
   "llm_model": "glm-4.5v",
   "items": [{
     "id": 1, "cn": "酸辣土豆丝", "price_value": 11.0, "price_display": "¥11",
@@ -224,22 +213,21 @@ with a reason instead of silently vanishing, which is how extraction was tuned.
 
 ## Tests
 
-Nine `unittest` modules, 197 tests, no browser and no network for the bulk of them:
+Eight `unittest` modules, 162 tests, no browser and no network — the model is faked
+everywhere except where a throwaway local server stands in for the endpoint:
 
 ```bash
 python -m unittest discover -s tests -t tests
 ```
 
-`-t tests` is required because `tests/` is not a package. Without `easyocr` installed you
-should see **190 pass, 4 skipped, 3 error** — the three errors are precisely the tests
-that drive the OCR extractor (`ModuleNotFoundError: easyocr`). The default vision path
-needs no OCR dependency at all.
+`-t tests` is required because `tests/` is not a package.
 
-The Streamlit page has a headless smoke test using `AppTest`, which drives the real
-widgets and inspects the element tree. It runs real OCR, so it is opt-in:
+The Streamlit page has a headless smoke test using `AppTest`, which mounts the sidebar
+slices and inspects the element tree. It stops before any model call, so it needs no API
+key:
 
 ```bash
-MENU_E2E=1 python -m unittest discover -s tests -t tests -p "test_streamlit_app.py"
+python -m unittest discover -s tests -t tests -p "test_streamlit_app.py"
 ```
 
 ---
@@ -247,13 +235,13 @@ MENU_E2E=1 python -m unittest discover -s tests -t tests -p "test_streamlit_app.
 ## Layout
 
 ```
-menu_vision/           the package — pipeline, extractors, models, logic
+menu_vision/           the package — pipeline, reader, models, logic
 streamlit_app.py       the demo page (widgets only)
 run_app.bat            Windows launcher: venv bootstrap + free-port detection
-requirements.txt       core deps (easyocr deliberately left out)
-tests/                 197 unit tests
+requirements.txt       core deps
+tests/                 162 unit tests
 .env.example           every setting, documented, key left blank
-OCR_test.ipynb         the original OCR experiments and overlay debugging
+OCR_test.ipynb         historical: the OCR experiments that preceded the vision rewrite
 test*.jpg              sample menus (also selectable in the app)
 out/                   generated JSON, overlays, logs — git-ignored
 data/                  taste profile + event log — git-ignored, user data
@@ -263,10 +251,10 @@ data/                  taste profile + event log — git-ignored, user data
 
 ## Known limitations
 
-- **`easyocr` is an optional, heavy dependency** (it pulls PyTorch). The default vision
-  path avoids it entirely; only the OCR extractor and three of the tests need it.
+- **No OCR fallback.** The vision model is the only reader, so a missing API key means no
+  scan at all: `scan_menu` returns an empty result carrying that warning.
 - **Latency is provider-bound.** Measured against free-tier Zhipu: **87 s** for a
-  single 21-dish board on the vision path, 150–300 s on the OCR path. `llm_timeout`
+  single 21-dish board. `llm_timeout`
   defaults to 300 s of *silence*, not a total budget, because a reasoning model can
   think for 90 s before its first byte arrives.
 - **Reasoning models are not deterministic.** `glm-5.3-flash` always reasons and cannot
