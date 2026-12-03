@@ -12,6 +12,7 @@ arranges widgets, so the same pipeline keeps serving the CLI and the future API.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import io
 import json
 import sys
@@ -928,8 +929,13 @@ def _tab_debug(result: MenuResult, image_bytes: bytes) -> None:
     if stats["extractor"] == "vision":
         st.caption(
             "The vision extractor returns text and prices, not coordinates, so there "
-            "are no boxes to draw. Switch the reader to “OCR + text model” in the "
-            "sidebar to see the overlay."
+            "are no boxes to draw."
+            + (
+                " Switch the reader to “OCR + text model” in the sidebar to see the "
+                "overlay."
+                if "ocr" in EXTRACTORS
+                else ""
+            )
         )
     elif st.toggle("Show the OCR boxes", value=False, key="show_overlay"):
         legend_left, legend_right = st.columns([0.6, 0.4])
@@ -980,10 +986,22 @@ def _rebuild_vector(result: MenuResult) -> list[dict[str, object]]:
 # --------------------------------------------------------------------------- #
 # Page
 # --------------------------------------------------------------------------- #
-EXTRACTORS: dict[str, str] = {
-    "vision": "Vision",
-    "ocr": "OCR + text",
-}
+def _available_extractors() -> dict[str, str]:
+    """Only offer readers this install can actually run.
+
+    easyocr is an optional, heavy dependency (it pulls PyTorch) and is
+    deliberately absent from requirements.txt, so a host without it must not
+    advertise the OCR path. With the options hardcoded, picking "OCR + text" on
+    such a host failed inside a scan with ModuleNotFoundError instead of being
+    unreachable in the first place.
+    """
+    options = {"vision": "Vision"}
+    if importlib.util.find_spec("easyocr") is not None:
+        options["ocr"] = "OCR + text"
+    return options
+
+
+EXTRACTORS: dict[str, str] = _available_extractors()
 
 
 def _settings_sidebar() -> tuple[bool, str]:
@@ -992,21 +1010,31 @@ def _settings_sidebar() -> tuple[bool, str]:
         st.subheader("Reading options", icon=":material/tune:", divider=False)
         # A segmented control rather than a radio: two mutually exclusive
         # options belong side by side, and the long labels now live in the help.
-        choice = st.segmented_control(
-            "Reader",
-            options=list(EXTRACTORS),
-            default=settings.extractor if settings.extractor in EXTRACTORS else "vision",
-            required=True,
-            format_func=lambda key: EXTRACTORS[key],
-            width="stretch",
-            key="reader",
-            label_visibility="collapsed",
-            help=(
-                "The vision model reads the board and explains it in one call. "
-                "The OCR path runs easyocr first, which is slower and weaker on "
-                "phone photos, but it keeps per-word boxes you can inspect."
-            ),
-        ) or settings.extractor
+        # With a single reader installed there is nothing to choose, so say which
+        # one is in use instead of showing a one-option switch.
+        if len(EXTRACTORS) > 1:
+            choice = st.segmented_control(
+                "Reader",
+                options=list(EXTRACTORS),
+                default=settings.extractor if settings.extractor in EXTRACTORS else "vision",
+                required=True,
+                format_func=lambda key: EXTRACTORS[key],
+                width="stretch",
+                key="reader",
+                label_visibility="collapsed",
+                help=(
+                    "The vision model reads the board and explains it in one call. "
+                    "The OCR path runs easyocr first, which is slower and weaker on "
+                    "phone photos, but it keeps per-word boxes you can inspect."
+                ),
+            ) or settings.extractor
+        else:
+            (choice,) = EXTRACTORS
+            st.caption(
+                f"Reader: **{EXTRACTORS[choice]}** model. The OCR path needs "
+                "`easyocr`, which is not installed here."
+            )
+
         translate = st.toggle(
             "Translate and explain dishes",
             value=True,

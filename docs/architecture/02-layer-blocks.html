@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Menu Vision — System Architecture (band view)</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #ffffff; }
+  svg { display: block; width: 1600px; height: 1070px; }
+  text { font-family: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1600 1070" width="1600" height="1070" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Menu Vision system architecture, horizontal band view">
+  <defs>
+    <filter id="soft" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2.2" flood-color="#16263d" flood-opacity="0.09"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9.2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0.6 L9.6,5 L0,9.4 Z" fill="#8f9db0"/>
+    </marker>
+    <clipPath id="a"><rect x="100" y="148" width="1400" height="150" rx="16"/></clipPath>
+    <clipPath id="b"><rect x="100" y="338" width="1400" height="218" rx="16"/></clipPath>
+    <clipPath id="c"><rect x="100" y="608" width="1400" height="170" rx="16"/></clipPath>
+    <clipPath id="d"><rect x="100" y="808" width="1400" height="190" rx="16"/></clipPath>
+  </defs>
+
+  <rect width="1600" height="1070" fill="#ffffff"/>
+
+  <!-- heading -->
+  <text x="100" y="46" font-size="11.5" font-weight="700" letter-spacing="1.9" fill="#93a1b4">SYSTEM ARCHITECTURE · BAND VIEW</text>
+  <text x="100" y="84" font-size="33" font-weight="700" letter-spacing="-0.6" fill="#16263d">Menu Vision — Layered System Map</text>
+  <text x="100" y="112" font-size="14.5" fill="#62738c">Four bands, one direction of travel: what the user touches, what orchestrates, which models think, what runs underneath.</text>
+  <text x="1500" y="46" font-size="11.5" font-weight="600" letter-spacing="1.2" fill="#a8b4c4" text-anchor="end">FIG. 2</text>
+  <line x1="100" y1="130" x2="1500" y2="130" stroke="#e6ecf3" stroke-width="1"/>
+
+  <!-- ── A. presentation ───────────────────────────────────── -->
+  <g>
+    <rect x="100" y="148" width="1400" height="150" rx="16" fill="#f1f5fc" stroke="#cfdbee" stroke-width="1.3"/>
+    <g clip-path="url(#a)"><rect x="100" y="148" width="1400" height="31" fill="#d8e3f7"/></g>
+    <line x1="100" y1="179" x2="1500" y2="179" stroke="#cfdbee" stroke-width="1"/>
+    <text x="800" y="169" font-size="13.5" font-weight="700" letter-spacing="0.5" fill="#1f4a80" text-anchor="middle">Presentation Layer</text>
+    <text x="1474" y="169" font-size="11" fill="#5b7fa6" text-anchor="end">streamlit_app.py — widgets only</text>
+
+    <g filter="url(#soft)">
+      <rect x="126" y="194" width="322" height="80" rx="12" fill="#ffffff" stroke="#dbe6f5" stroke-width="1.1"/>
+      <rect x="468" y="194" width="322" height="80" rx="12" fill="#ffffff" stroke="#dbe6f5" stroke-width="1.1"/>
+      <rect x="810" y="194" width="322" height="80" rx="12" fill="#ffffff" stroke="#dbe6f5" stroke-width="1.1"/>
+      <rect x="1152" y="194" width="322" height="80" rx="12" fill="#ffffff" stroke="#dbe6f5" stroke-width="1.1"/>
+    </g>
+    <text x="150" y="219" font-size="14.5" font-weight="650" fill="#1d2f4a">Photo &amp; sample picker</text>
+    <text x="150" y="241" font-size="12.1" fill="#62738c">upload a board photo, or pick one of</text>
+    <text x="150" y="259" font-size="12.1" fill="#62738c">four bundled test menus</text>
+
+    <text x="492" y="219" font-size="14.5" font-weight="650" fill="#1d2f4a">Plan tab</text>
+    <text x="492" y="241" font-size="12.1" fill="#62738c">the meal, the budget maths,</text>
+    <text x="492" y="259" font-size="12.1" fill="#62738c">follow-up questions</text>
+
+    <text x="834" y="219" font-size="14.5" font-weight="650" fill="#1d2f4a">Dishes · Price · Classification</text>
+    <text x="834" y="241" font-size="12.1" fill="#62738c">per-dish detail panels and</text>
+    <text x="834" y="259" font-size="12.1" fill="#62738c">sorted tables</text>
+
+    <text x="1176" y="219" font-size="14.5" font-weight="650" fill="#1d2f4a">Your table · Behind the scenes</text>
+    <text x="1176" y="241" font-size="12.1" fill="#62738c">party size, budget, restrictions,</text>
+    <text x="1176" y="259" font-size="12.1" fill="#62738c">taste memory, timings and tokens</text>
+  </g>
+
+  <line x1="287" y1="302" x2="287" y2="336" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="629" y1="302" x2="629" y2="336" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="971" y1="302" x2="971" y2="336" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="1313" y1="302" x2="1313" y2="336" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- ── B. workflow ───────────────────────────────────────── -->
+  <g>
+    <rect x="100" y="338" width="1400" height="218" rx="16" fill="#f2f2fb" stroke="#cdcdea" stroke-width="1.3"/>
+    <g clip-path="url(#b)"><rect x="100" y="338" width="1400" height="31" fill="#dbdbf3"/></g>
+    <line x1="100" y1="369" x2="1500" y2="369" stroke="#cdcdea" stroke-width="1"/>
+    <text x="800" y="359" font-size="13.5" font-weight="700" letter-spacing="0.5" fill="#3b3b86" text-anchor="middle">Workflow Layer</text>
+    <text x="1474" y="359" font-size="11" fill="#6b6ba0" text-anchor="end">menu_vision.pipeline — one seam</text>
+
+    <g filter="url(#soft)">
+      <rect x="126" y="390" width="322" height="136" rx="12" fill="#ffffff" stroke="#dedef3" stroke-width="1.1"/>
+      <rect x="468" y="390" width="322" height="136" rx="12" fill="#ffffff" stroke="#dedef3" stroke-width="1.1"/>
+      <rect x="810" y="390" width="322" height="136" rx="12" fill="#ffffff" stroke="#dedef3" stroke-width="1.1"/>
+      <rect x="1152" y="390" width="322" height="136" rx="12" fill="#ffffff" stroke="#dedef3" stroke-width="1.1"/>
+    </g>
+
+    <text x="150" y="419" font-size="15" font-weight="700" fill="#1d2f4a">scan_menu()</text>
+    <text x="150" y="444" font-size="12.2" fill="#62738c">photo bytes in, MenuResult out</text>
+    <text x="150" y="466" font-size="11.6" fill="#8895a8">synchronous · threadpool-friendly</text>
+    <text x="150" y="486" font-size="11.6" fill="#8895a8">validates, batches, annotates</text>
+    <text x="150" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ EnrichedItem[ ]</text>
+
+    <text x="492" y="419" font-size="15" font-weight="700" fill="#1d2f4a">Vision extractor</text>
+    <text x="492" y="444" font-size="12.2" fill="#62738c">encode + one multimodal call</text>
+    <text x="492" y="466" font-size="11.6" fill="#8895a8">reads the board, names the dishes</text>
+    <text x="492" y="486" font-size="11.6" fill="#8895a8">default path · ~87 s · no coordinates</text>
+    <text x="492" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ items, prices, dish info</text>
+
+    <text x="834" y="419" font-size="15" font-weight="700" fill="#1d2f4a">OCR extractor</text>
+    <text x="834" y="444" font-size="12.2" fill="#62738c">easyocr → layout.py row grouping</text>
+    <text x="834" y="466" font-size="11.6" fill="#8895a8">every price stays tied to its box</text>
+    <text x="834" y="486" font-size="11.6" fill="#8895a8">optional dependency · 150–300 s</text>
+    <text x="834" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ items + bounding boxes</text>
+
+    <text x="1176" y="419" font-size="15" font-weight="700" fill="#1d2f4a">Pricing · Recommend · Advisor</text>
+    <text x="1176" y="444" font-size="12.2" fill="#62738c">arithmetic and rules, not prose</text>
+    <text x="1176" y="466" font-size="11.6" fill="#8895a8">8-component score · hard filters</text>
+    <text x="1176" y="486" font-size="11.6" fill="#8895a8">computed answer before the model</text>
+    <text x="1176" y="510" font-size="11.4" font-weight="600" fill="#5a5a9e">→ plan, shortlist, answer</text>
+  </g>
+
+  <line x1="344" y1="604" x2="344" y2="556" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="800" y1="604" x2="800" y2="556" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="1256" y1="604" x2="1256" y2="556" stroke="#8f9db0" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- ── C. model layer ────────────────────────────────────── -->
+  <g>
+    <rect x="100" y="608" width="1400" height="170" rx="16" fill="#f6f0fb" stroke="#dbcbee" stroke-width="1.3"/>
+    <g clip-path="url(#c)"><rect x="100" y="608" width="1400" height="31" fill="#e4d7f6"/></g>
+    <line x1="100" y1="639" x2="1500" y2="639" stroke="#dbcbee" stroke-width="1"/>
+    <text x="800" y="629" font-size="13.5" font-weight="700" letter-spacing="0.5" fill="#5a3a86" text-anchor="middle">Model Layer</text>
+    <text x="1474" y="629" font-size="11" fill="#8a6ca8" text-anchor="end">provider-agnostic — swap by env var</text>
+
+    <g filter="url(#soft)">
+      <rect x="126" y="652" width="436" height="106" rx="12" fill="#ffffff" stroke="#e6daf6" stroke-width="1.1"/>
+      <rect x="582" y="652" width="436" height="106" rx="12" fill="#ffffff" stroke="#e6daf6" stroke-width="1.1"/>
+      <rect x="1038" y="652" width="436" height="106" rx="12" fill="#ffffff" stroke="#e6daf6" stroke-width="1.1"/>
+    </g>
+    <text x="150" y="680" font-size="15" font-weight="700" fill="#1d2f4a">glm-4.5v</text>
+    <text x="150" y="703" font-size="12.2" fill="#62738c">the only model that ever sees pixels</text>
+    <text x="150" y="725" font-size="11.6" fill="#8895a8">multimodal · reads Chinese menu boards</text>
+    <text x="150" y="745" font-size="11.6" fill="#8895a8">reasoning held at low for latency</text>
+
+    <text x="606" y="680" font-size="15" font-weight="700" fill="#1d2f4a">glm-5.3-flash</text>
+    <text x="606" y="703" font-size="12.2" fill="#62738c">translation and classification, batched</text>
+    <text x="606" y="725" font-size="11.6" fill="#8895a8">reasoning always on — cannot be disabled</text>
+    <text x="606" y="745" font-size="11.6" fill="#8895a8">JSON mode off: it collapses arrays</text>
+
+    <text x="1062" y="680" font-size="15" font-weight="700" fill="#1d2f4a">No model at all</text>
+    <text x="1062" y="703" font-size="12.2" fill="#62738c">pricing, scoring, filtering, budget</text>
+    <text x="1062" y="725" font-size="11.6" fill="#8895a8">pure Python — deterministic, unit-tested</text>
+    <text x="1062" y="745" font-size="11.6" fill="#8895a8">anything arithmetic is never asked of an LLM</text>
+  </g>
+
+  <!-- ── D. tech support ───────────────────────────────────── -->
+  <g>
+    <rect x="100" y="808" width="1400" height="190" rx="16" fill="#f5f7f5" stroke="#d5ded8" stroke-width="1.3"/>
+    <g clip-path="url(#d)"><rect x="100" y="808" width="1400" height="31" fill="#dfe8e3"/></g>
+    <line x1="100" y1="839" x2="1500" y2="839" stroke="#d5ded8" stroke-width="1"/>
+    <text x="800" y="829" font-size="13.5" font-weight="700" letter-spacing="0.5" fill="#2c5c43" text-anchor="middle">Technology Support</text>
+    <text x="1474" y="829" font-size="11" fill="#5f8a74" text-anchor="end">libraries, storage, delivery</text>
+
+    <g filter="url(#soft)">
+      <rect x="126" y="838" width="432" height="156" rx="12" fill="#ffffff" stroke="#dde6e0" stroke-width="1.1"/>
+      <rect x="578" y="838" width="288" height="70" rx="10" fill="#ffffff" stroke="#dde6e0" stroke-width="1.1"/>
+      <rect x="882" y="838" width="288" height="70" rx="10" fill="#ffffff" stroke="#dde6e0" stroke-width="1.1"/>
+      <rect x="1186" y="838" width="288" height="70" rx="10" fill="#ffffff" stroke="#dde6e0" stroke-width="1.1"/>
+      <rect x="578" y="924" width="288" height="70" rx="10" fill="#ffffff" stroke="#dde6e0" stroke-width="1.1"/>
+      <rect x="882" y="924" width="288" height="70" rx="10" fill="#ffffff" stroke="#dde6e0" stroke-width="1.1"/>
+      <rect x="1186" y="924" width="288" height="70" rx="10" fill="#ffffff" stroke="#dde6e0" stroke-width="1.1"/>
+    </g>
+
+    <text x="150" y="866" font-size="14" font-weight="650" fill="#1d2f4a">Runtime &amp; delivery</text>
+    <text x="150" y="890" font-size="11.9" fill="#62738c">streamlit run streamlit_app.py</text>
+    <text x="150" y="912" font-size="11.9" fill="#62738c">deploy/start.sh → $PORT on 0.0.0.0</text>
+    <text x="150" y="934" font-size="11.9" fill="#62738c">run_app.bat — venv bootstrap (Windows)</text>
+    <text x="150" y="956" font-size="11.9" fill="#62738c">Python 3.10 · Streamlit 1.65 · Pydantic 2.9</text>
+    <text x="150" y="978" font-size="11.4" fill="#8895a8">one public demo link, no server of your own</text>
+
+    <text x="598" y="863" font-size="13.2" font-weight="650" fill="#1d2f4a">Pydantic models</text>
+    <text x="598" y="885" font-size="11.6" fill="#62738c">MenuResult is the contract</text>
+    <text x="902" y="863" font-size="13.2" font-weight="650" fill="#1d2f4a">requests</text>
+    <text x="902" y="885" font-size="11.6" fill="#62738c">plain HTTPS · no vendor SDK</text>
+    <text x="1206" y="863" font-size="13.2" font-weight="650" fill="#1d2f4a">easyocr</text>
+    <text x="1206" y="885" font-size="11.6" fill="#62738c">optional · pulls PyTorch</text>
+
+    <text x="598" y="949" font-size="13.2" font-weight="650" fill="#1d2f4a">JSON repair + retry</text>
+    <text x="598" y="971" font-size="11.6" fill="#62738c">backoff · proxy fallback</text>
+    <text x="902" y="949" font-size="13.2" font-weight="650" fill="#1d2f4a">Plain JSON storage</text>
+    <text x="902" y="971" font-size="11.6" fill="#62738c">profile.json · events.jsonl</text>
+    <text x="1206" y="949" font-size="13.2" font-weight="650" fill="#1d2f4a">unittest</text>
+    <text x="1206" y="971" font-size="11.6" fill="#62738c">197 tests + AppTest smoke</text>
+  </g>
+
+  <!-- footer -->
+  <line x1="100" y1="1024" x2="1500" y2="1024" stroke="#e6ecf3" stroke-width="1"/>
+  <text x="100" y="1048" font-size="11.5" fill="#7d8b9e">Arrows point the way data travels: UI → workflow, and model calls back into the workflow. Technology support is passive — it runs underneath everything.</text>
+  <text x="1500" y="1048" font-size="11.5" font-weight="600" fill="#a8b4c4" text-anchor="end">Menu Vision · AI for Business</text>
+</svg>
+</body>
+</html>

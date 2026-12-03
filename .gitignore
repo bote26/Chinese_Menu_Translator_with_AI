@@ -15,3 +15,6 @@ data/
 
 # WorkBuddy workspace notes - local working logs, not project source
 .workbuddy/
+
+# WorkBuddy app registration metadata (holds a local absolute path)
+.wbapp_*.genie

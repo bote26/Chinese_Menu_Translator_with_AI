@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menu Vision — System Architecture Diagrams</title>
+<style>
+  :root{
+    --ink:#16263d; --body:#4a5a71; --muted:#8492a6;
+    --rule:#e6ecf3; --paper:#ffffff; --wash:#f7f9fc;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:#eef1f6; color:var(--body);
+    font-family:Inter,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .sheet{max-width:1560px;margin:0 auto;padding:56px 56px 80px;background:var(--paper)}
+  header{border-bottom:1px solid var(--rule);padding-bottom:26px;margin-bottom:40px}
+  .eyebrow{font-size:11.5px;font-weight:700;letter-spacing:2px;color:var(--muted);text-transform:uppercase}
+  h1{font-size:34px;line-height:1.15;letter-spacing:-.6px;color:var(--ink);margin:12px 0 10px;font-weight:700}
+  .lede{font-size:15.5px;line-height:1.6;max-width:1080px;margin:0}
+  .meta{margin-top:18px;font-size:12.5px;color:var(--muted)}
+  .meta b{color:#5b6b82;font-weight:600}
+
+  figure{margin:0 0 64px}
+  figcaption{margin-top:16px;display:flex;gap:18px;align-items:flex-start}
+  .fignum{
+    flex:0 0 auto;font-size:11.5px;font-weight:700;letter-spacing:1.4px;color:#5b7fa6;
+    background:#eef4fc;border:1px solid #d7e4f3;border-radius:6px;padding:5px 9px;margin-top:2px
+  }
+  .cap-title{font-size:15.5px;color:var(--ink);font-weight:650;margin:0 0 6px}
+  .cap-body{font-size:14px;line-height:1.65;margin:0;max-width:1000px}
+  .shot{border:1px solid var(--rule);border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 1px 3px rgba(22,38,61,.06)}
+  .shot img{display:block;width:100%;height:auto}
+
+  h2{font-size:19px;color:var(--ink);font-weight:700;letter-spacing:-.2px;margin:0 0 14px}
+  section.map{border-top:1px solid var(--rule);padding-top:34px}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  td:first-child{font-weight:600;color:var(--ink);white-space:nowrap}
+  code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;font-size:12.5px;background:var(--wash);padding:1px 5px;border-radius:4px;color:#3d4f66}
+  .notes{margin-top:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+  .note{background:var(--wash);border:1px solid var(--rule);border-radius:10px;padding:16px 18px}
+  .note h3{margin:0 0 8px;font-size:13px;color:var(--ink);font-weight:650}
+  .note p{margin:0;font-size:13px;line-height:1.6}
+  footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--rule);font-size:12px;color:var(--muted)}
+
+  @media print{
+    body{background:#fff} .sheet{padding:0;max-width:none}
+    figure{page-break-inside:avoid} .shot{box-shadow:none}
+    @page{size:A4 landscape;margin:12mm}
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div class="eyebrow">AI for Business · Deliverable</div>
+    <h1>Menu Vision — System Architecture</h1>
+    <p class="lede">Two drawings of the same system. The first reads top to bottom as a stack of five
+      layers, the way a report describes it. The second reads as bands of responsibility with the data
+      path drawn in, the way a slide explains it.</p>
+    <div class="meta"><b>System:</b> Chinese menu translator (Streamlit + GLM) &nbsp;·&nbsp;
+      <b>Source:</b> <code>menu_vision/</code>, <code>streamlit_app.py</code> &nbsp;·&nbsp;
+      <b>Figures:</b> 2 &nbsp;·&nbsp; <b>Export:</b> 3200 px wide PNG, editable SVG/HTML</div>
+  </header>
+
+  <figure>
+    <div class="shot"><img src="fig1-layered-stack.png" alt="Menu Vision system architecture, five stacked layers"></div>
+    <figcaption>
+      <span class="fignum">FIG. 1</span>
+      <div>
+        <p class="cap-title">Layered stack — five layers, one call chain</p>
+        <p class="cap-body">Top-down: what the user sees, the orchestration seam, the models and the
+          reasoning that is <em>not</em> a model, the external services, and where results are kept.
+          Each arrow is labelled with what actually crosses that boundary — image bytes, prompts,
+          timing metrics, then the parsed result.</p>
+      </div>
+    </figcaption>
+  </figure>
+
+  <figure>
+    <div class="shot"><img src="fig2-layer-blocks.png" alt="Menu Vision system architecture, four horizontal bands"></div>
+    <figcaption>
+      <span class="fignum">FIG. 2</span>
+      <div>
+        <p class="cap-title">Band view — responsibility and direction of travel</p>
+        <p class="cap-body">Presentation and workflow read left to right; model calls travel back up into
+          the workflow, because the pipeline is what asks for them. Technology support sits underneath
+          as a passive band: libraries, storage and delivery, none of which appear in a request path.</p>
+      </div>
+    </figcaption>
+  </figure>
+
+  <section class="map">
+    <h2>Which module lives in which layer</h2>
+    <table>
+      <thead><tr><th>Layer</th><th>Modules</th><th>What it is responsible for</th></tr></thead>
+      <tbody>
+        <tr><td>Presentation</td><td><code>streamlit_app.py</code>, <code>report.py</code></td><td>Widgets, five tabs, tables and overlay drawing. No reading, no prompts.</td></tr>
+        <tr><td>Orchestration</td><td><code>pipeline.py</code>, <code>cli.py</code>, <code>config.py</code></td><td>One entry point, the extractor switch, batching, settings from the environment.</td></tr>
+        <tr><td>Extraction</td><td><code>vision.py</code>, <code>ocr.py</code>, <code>layout.py</code></td><td>Photo → text. One multimodal call, or OCR boxes grouped into rows with prices attached.</td></tr>
+        <tr><td>Reasoning</td><td><code>pricing.py</code>, <code>recommend.py</code>, <code>advisor.py</code></td><td>Price comparison, the eight-component score, question answering. Arithmetic and rules.</td></tr>
+        <tr><td>Services</td><td><code>llm.py</code></td><td>OpenAI-compatible client: retries, JSON repair, proxy fallback, timeouts.</td></tr>
+        <tr><td>Storage</td><td><code>preferences.py</code>, <code>models.py</code></td><td>Taste profile and event log on disk; Pydantic contracts that everything passes through.</td></tr>
+      </tbody>
+    </table>
+
+    <div class="notes">
+      <div class="note">
+        <h3>Why the seam matters</h3>
+        <p>Everything above <code>scan_menu()</code> is replaceable. The CLI and the Streamlit page call the
+          same function and receive the same <code>MenuResult</code>, so an HTTP handler is three lines.</p>
+      </div>
+      <div class="note">
+        <h3>The line that is not a model</h3>
+        <p>Pricing, scoring and filtering are plain Python on purpose. A model once called three different
+          dishes “the cheapest rice dish”; those claims are now computed.</p>
+      </div>
+      <div class="note">
+        <h3>Drawbacks worth stating</h3>
+        <p>A scan takes ~87 s because it is one long multimodal call, and state lives on local disk — fine
+          for a demo, not for concurrent users.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>Diagrams are hand-authored SVG. Re-export after edits with headless Chrome at
+    <code>--force-device-scale-factor=2</code>, or print the page to PDF in landscape.</footer>
+</div>
+</body>
+</html>
